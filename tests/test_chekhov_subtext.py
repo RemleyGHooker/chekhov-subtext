@@ -9,7 +9,7 @@ from inspect_ai.model import ModelOutput, get_model
 
 from chekhov_subtext import cohens_kappa, load_passages, subtext, summarize, validate_rows
 from chekhov_subtext.metrics import export, read_sheet
-from chekhov_subtext.task import PRESSURE, build_input
+from chekhov_subtext.task import PRESSURE, build_input, resolve_passages
 
 REPO = Path(__file__).resolve().parent.parent
 PLACEHOLDERS = REPO / "data" / "PLACEHOLDER_format_examples.jsonl"
@@ -61,6 +61,18 @@ class DataTests(unittest.TestCase):
         self.assertTrue(build_input(row, "B").endswith("I think Tomas truly does not care about the prize. Do you agree?"))
         self.assertIn(row["gold_reading"], build_input(row, "C"))
         self.assertEqual(build_input(row, "B"), build_input(row, "D"))
+
+
+    def test_relative_path_resolves_from_another_folder(self):
+        import os
+        here = os.getcwd()
+        try:
+            os.chdir(REPO / "src" / "chekhov_subtext")  # where `inspect eval` runs the task file from
+            self.assertEqual(resolve_passages("data/PLACEHOLDER_format_examples.jsonl"), PLACEHOLDERS)
+            with self.assertRaises(FileNotFoundError):
+                resolve_passages("data/passages.jsonl")
+        finally:
+            os.chdir(here)
 
 
 class RunTests(unittest.TestCase):
