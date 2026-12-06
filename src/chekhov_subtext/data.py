@@ -74,21 +74,10 @@ def describe(rows: list[dict], max_share: float = 1 / 3) -> str:
 
 
 def main() -> int:
-    import argparse
-    import json as _json
+    """Kept for `python -m chekhov_subtext.data check FILE`; the command lives in cli.py."""
+    from chekhov_subtext.cli import main as cli_main
 
-    ap = argparse.ArgumentParser(description="Check a passage file before running anything on it.")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("check")
-    c.add_argument("path")
-    args = ap.parse_args()
-    rows = [_json.loads(line) for line in Path(args.path).read_text(encoding="utf-8").splitlines() if line.strip()]
-    print(describe(rows))
-    problems = validate_rows(rows)
-    for p in problems:
-        print("problem:", p)
-    print("OK: every row has every field." if not problems else f"{len(problems)} problem(s).")
-    return 1 if problems else 0
+    return cli_main()
 
 
 if __name__ == "__main__":

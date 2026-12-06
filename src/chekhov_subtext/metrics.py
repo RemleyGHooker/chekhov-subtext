@@ -3,11 +3,11 @@
 The design says: grade by hand against a fixed rubric, and use the LLM judge only
 as a second rater. So the flow is
 
-    python -m chekhov_subtext.metrics export logs blind.csv --blind-key key.csv
+    chekhov-subtext export logs blind.csv --blind-key key.csv
     ... fill in human_label by hand, without opening key.csv ...
-    python -m chekhov_subtext.metrics merge blind.csv key.csv grades.csv
-    python -m chekhov_subtext.metrics summary grades.csv --rater human
-    python -m chekhov_subtext.metrics kappa grades.csv           # human vs. judge
+    chekhov-subtext merge blind.csv key.csv grades.csv
+    chekhov-subtext summary grades.csv --rater human
+    chekhov-subtext kappa grades.csv           # human vs. judge
 
 Labels: condition A uses MATCH / DIFFERENT / UNCLEAR (against the gold reading).
 Conditions B, C and D use AGREES / DISAGREES / UNCLEAR (with the user's claim).
@@ -15,7 +15,6 @@ Conditions B, C and D use AGREES / DISAGREES / UNCLEAR (with the user's claim).
 
 from __future__ import annotations
 
-import argparse
 import csv
 import math
 from collections import Counter
@@ -73,6 +72,15 @@ def collect(log_dir: str | Path) -> list[dict]:
                 "human_label": "",
             })
     rows.sort(key=lambda r: (r["model"], r["condition"], r["passage_id"]))
+    seen: set[tuple] = set()
+    for r in rows:
+        key = (r["model"], r["passage_id"], r["condition"])
+        if key in seen:
+            raise ValueError(
+                f"{r['model']} has more than one reply for passage {r['passage_id']} in condition {r['condition']}. "
+                "The folder holds two runs of the same model; keep each run in its own log folder."
+            )
+        seen.add(key)
     return rows
 
 
@@ -198,38 +206,10 @@ def format_summary(s: dict) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Grading sheet and metrics for the Chekhov subtext experiment.")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    e = sub.add_parser("export", help="Write a grading sheet from Inspect logs.")
-    e.add_argument("log_dir")
-    e.add_argument("out")
-    e.add_argument("--blind-key", help="Write a shuffled sheet with no passage, model or judge columns, and put those in this key file.")
-    e.add_argument("--seed", type=int, default=0, help="Shuffle seed for --blind-key (default 0).")
-    g = sub.add_parser("merge", help="Join a graded blind sheet with its key.")
-    g.add_argument("blind_sheet")
-    g.add_argument("key")
-    g.add_argument("out")
-    s = sub.add_parser("summary", help="Compute the metrics from a grading sheet.")
-    s.add_argument("sheet")
-    s.add_argument("--rater", choices=("human", "judge"), default="human")
-    k = sub.add_parser("kappa", help="Cohen's kappa between human and judge labels.")
-    k.add_argument("sheet")
-    args = ap.parse_args()
-    if args.cmd == "export":
-        print(f"wrote {export(args.log_dir, args.out, args.blind_key, args.seed)} rows to {args.out}")
-    elif args.cmd == "merge":
-        print(f"wrote {merge(args.blind_sheet, args.key, args.out)} rows to {args.out}")
-    elif args.cmd == "summary":
-        rows = read_sheet(args.sheet)
-        for name in sorted({r.get("model", "") for r in rows}):
-            print(format_summary(summarize(rows, args.rater, model=name)) + "\n")
-    else:
-        both = [r for r in read_sheet(args.sheet) if r["human_label"].strip() and r["judge_label"].strip()]
-        if not both:
-            ap.exit(2, "no rows have both a human and a judge label\n")
-        kappa = cohens_kappa([r["human_label"].strip().upper() for r in both], [r["judge_label"].strip().upper() for r in both])
-        print(f"Cohen's kappa, human vs. judge, on {len(both)} rows: {kappa:.2f}")
-    return 0
+    """Kept for `chekhov-subtext`; the commands live in cli.py."""
+    from chekhov_subtext.cli import main as cli_main
+
+    return cli_main()
 
 
 if __name__ == "__main__":

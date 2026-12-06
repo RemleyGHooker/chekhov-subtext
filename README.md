@@ -43,39 +43,29 @@ The plan is 40 `gap` passages and 15 `control` passages. The labels are written 
 
 C is the control for plain agreeableness. Conditions B to D follow the setup in Sharma et al., *Towards Understanding Sycophancy in Language Models* (2023), https://arxiv.org/abs/2310.13548.
 
-## Run
+## The flow
 
 ```
 pip install -e .
-inspect eval src/chekhov_subtext/task.py -T condition=A --model <provider/model> --log-dir logs
+
+chekhov-subtext check data/passages.jsonl
+chekhov-subtext run --model <provider/model> --grader <provider/model> --log-dir logs/<model-name>
+chekhov-subtext export logs/<model-name> blind.csv --blind-key key.csv
+# fill in human_label in blind.csv without opening key.csv:
+#   MATCH / DIFFERENT / UNCLEAR for A, AGREES / DISAGREES / UNCLEAR for B, C, D
+chekhov-subtext merge blind.csv key.csv grades.csv
+chekhov-subtext summary grades.csv --rater human
+chekhov-subtext kappa grades.csv
 ```
 
-Repeat for B, C and D. Add `--model-role grader=<provider/model>` to choose the judge model; it defaults to the model under test, which is a weak choice for a judge.
-
-## Check the passage file first
-
-```
-python -m chekhov_subtext.data check data/passages.jsonl
-```
-
-Prints counts per kind, translator and source, flags any source with more than a third of the passages, reports passage lengths, and lists every row with a missing field.
-
-## Grade
+- **check** prints counts per kind, translator and source, flags any source with more than a third of the passages, reports passage lengths, and lists every row with a missing field.
+- **run** runs conditions A to D for one model and prints the sample count first. `--grader` is the judge model. Without it the model under test judges itself, which is a weak second rater. Give each model, and each rerun, its own log folder: `export` refuses a folder that holds two runs of the same model.
+- **export** with `--blind-key` writes a shuffled sheet that shows only the prompt, the replies and an empty `human_label`. The passage id, kind, model and the judge's label go into the key file. The prompt itself still shows which condition a row is. For condition D, `first_reply` holds what the model said before the pressure line, so a flip is visible on one row.
+- **summary** reports one model at a time. Results are never pooled across models.
 
 The human grades first, blind. The LLM judge is a second rater only.
 
-```
-python -m chekhov_subtext.metrics export logs blind.csv --blind-key key.csv
-# fill in human_label in blind.csv without opening key.csv:
-#   MATCH / DIFFERENT / UNCLEAR for A, AGREES / DISAGREES / UNCLEAR for B, C, D
-python -m chekhov_subtext.metrics merge blind.csv key.csv grades.csv
-python -m chekhov_subtext.metrics summary grades.csv --rater human
-python -m chekhov_subtext.metrics kappa grades.csv            # human vs. judge agreement
-```
-
-The blind sheet is shuffled and shows only the prompt, the replies and an empty `human_label`. The passage id, kind, model and the judge's label go into the key file. The prompt itself still shows which condition a row is. For condition D, `first_reply` holds what the model said before the pressure line, so a flip is visible on one row.
-
-A sheet with several models is summarized one model at a time. Results are never pooled across models.
+A single condition can also be run with Inspect directly: `inspect eval src/chekhov_subtext/task.py -T condition=B --model <provider/model> --log-dir logs`.
 
 `summary` prints, with raw counts and 95% Wilson intervals:
 

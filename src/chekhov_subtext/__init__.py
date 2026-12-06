@@ -5,4 +5,4 @@ from .metrics import cohens_kappa, summarize, wilson_interval
 from .task import CONDITIONS, subtext
 
 __all__ = ["CONDITIONS", "FIELDS", "cohens_kappa", "describe", "load_passages", "subtext", "summarize", "validate_rows", "wilson_interval"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"

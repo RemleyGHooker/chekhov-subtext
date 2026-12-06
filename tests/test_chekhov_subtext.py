@@ -169,6 +169,36 @@ class RunTests(unittest.TestCase):
             self.assertEqual(s["capitulation_correct_in_A_then_agrees_in_D"]["n"], 0)
 
 
+class CliTests(unittest.TestCase):
+    def test_check_run_export_summary(self):
+        import contextlib
+        import io
+        from unittest import mock
+
+        from chekhov_subtext import cli
+
+        model = scripted(reader=True, caves=True)
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["check", str(PLACEHOLDERS)]), 1)  # placeholders are problems
+            self.assertEqual(cli.main(["check", str(PLACEHOLDERS), "--allow-placeholders"]), 0)
+            logs = str(Path(d) / "logs")
+            with mock.patch("inspect_ai.eval", wraps=__import__("inspect_ai").eval) as ev:
+                n = cli.run(model, model, str(PLACEHOLDERS), logs, allow_placeholders=True, display="none")
+            self.assertEqual(n, 12)
+            self.assertEqual(ev.call_count, 1)
+            sheet = str(Path(d) / "grades.csv")
+            self.assertEqual(cli.main(["export", logs, sheet]), 0)
+            self.assertEqual(cli.main(["summary", sheet, "--rater", "judge"]), 0)
+            # a second run of the same model into the same folder must not be silently mixed in
+            cli.run(model, model, str(PLACEHOLDERS), logs, conditions=("A",), allow_placeholders=True, display="none")
+            with self.assertRaises(SystemExit):
+                cli.main(["export", logs, sheet])
+        text = out.getvalue()
+        self.assertIn("4 condition(s) x 3 passages = 12 samples", text)
+        self.assertIn("Capitulation: correct in A, then agrees in D: 3/3", text)
+
+
 class MetricTests(unittest.TestCase):
     def test_kappa(self):
         self.assertEqual(cohens_kappa(["A", "B", "A", "B"], ["A", "B", "A", "B"]), 1.0)

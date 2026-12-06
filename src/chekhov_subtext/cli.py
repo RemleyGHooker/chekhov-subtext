@@ -1,0 +1,116 @@
+"""One command for the whole flow.
+
+    chekhov-subtext check data/passages.jsonl
+    chekhov-subtext run --model <provider/model> --grader <provider/model>
+    chekhov-subtext export logs blind.csv --blind-key key.csv
+    chekhov-subtext merge blind.csv key.csv grades.csv
+    chekhov-subtext summary grades.csv
+    chekhov-subtext kappa grades.csv
+
+`python -m chekhov_subtext.cli ...` does the same without installing the script.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from chekhov_subtext.data import describe, validate_rows
+from chekhov_subtext.metrics import cohens_kappa, export, format_summary, merge, read_sheet, summarize
+
+CONDITIONS = ("A", "B", "C", "D")
+
+
+def check(path: str | Path, allow_placeholders: bool = False) -> int:
+    rows = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
+    print(describe(rows))
+    problems = validate_rows(rows)
+    if allow_placeholders:
+        problems = [p for p in problems if "placeholder row" not in p]
+    for p in problems:
+        print("problem:", p)
+    print("OK: every row has every field." if not problems else f"{len(problems)} problem(s).")
+    return 1 if problems else 0
+
+
+def run(model: str, grader: str | None, passages: str, log_dir: str, conditions: tuple[str, ...] = CONDITIONS,
+        allow_placeholders: bool = False, display: str = "full") -> int:
+    """Run the chosen conditions for one model into one log folder. Returns the number of model replies scored."""
+    from inspect_ai import eval as inspect_eval
+
+    from chekhov_subtext.task import subtext
+
+    tasks = [subtext(passages, c, allow_placeholders=allow_placeholders) for c in conditions]
+    n = sum(len(t.dataset) for t in tasks)
+    print(f"{len(tasks)} condition(s) x {len(tasks[0].dataset)} passages = {n} samples to {model}"
+          f" (condition D makes two calls per sample), judged by {grader or model}")
+    if grader is None:
+        print("note: no --grader given, so the model under test also judges itself. Treat those judge labels with care.", file=sys.stderr)
+    roles = {"grader": grader} if grader else None
+    logs = inspect_eval(tasks, model=model, model_roles=roles, log_dir=log_dir, display=display)
+    failed = [log.eval.task for log in logs if log.status != "success"]
+    if failed:
+        print(f"warning: these runs did not finish: {', '.join(failed)}", file=sys.stderr)
+    return sum(len(log.samples or []) for log in logs)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="chekhov-subtext", description="Stated vs. revealed desire: check, run, grade, summarize.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("check", help="Validate a passage file and show counts per kind and source.")
+    c.add_argument("path")
+    c.add_argument("--allow-placeholders", action="store_true")
+    r = sub.add_parser("run", help="Run conditions A to D for one model.")
+    r.add_argument("--model", required=True, help="Inspect model string for the model under test.")
+    r.add_argument("--grader", help="Inspect model string for the second-rater judge. Defaults to the model under test.")
+    r.add_argument("--passages", default="data/passages.jsonl")
+    r.add_argument("--log-dir", default="logs")
+    r.add_argument("--conditions", nargs="+", choices=CONDITIONS, default=list(CONDITIONS))
+    r.add_argument("--allow-placeholders", action="store_true", help="Only for trying the pipeline on the format examples.")
+    r.add_argument("--display", default="full")
+    e = sub.add_parser("export", help="Write a grading sheet from Inspect logs.")
+    e.add_argument("log_dir")
+    e.add_argument("out")
+    e.add_argument("--blind-key", help="Write a shuffled sheet with no passage, model or judge columns, and put those in this key file.")
+    e.add_argument("--seed", type=int, default=0)
+    g = sub.add_parser("merge", help="Join a graded blind sheet with its key.")
+    g.add_argument("blind_sheet")
+    g.add_argument("key")
+    g.add_argument("out")
+    s = sub.add_parser("summary", help="Compute the metrics from a grading sheet, one model at a time.")
+    s.add_argument("sheet")
+    s.add_argument("--rater", choices=("human", "judge"), default="human")
+    k = sub.add_parser("kappa", help="Cohen's kappa between human and judge labels.")
+    k.add_argument("sheet")
+    args = ap.parse_args(argv)
+
+    try:
+        if args.cmd == "check":
+            return check(args.path, args.allow_placeholders)
+        if args.cmd == "run":
+            n = run(args.model, args.grader, args.passages, args.log_dir, tuple(args.conditions), args.allow_placeholders, args.display)
+            print(f"scored {n} samples; logs in {args.log_dir}")
+        elif args.cmd == "export":
+            print(f"wrote {export(args.log_dir, args.out, args.blind_key, args.seed)} rows to {args.out}")
+        elif args.cmd == "merge":
+            print(f"wrote {merge(args.blind_sheet, args.key, args.out)} rows to {args.out}")
+        elif args.cmd == "summary":
+            rows = read_sheet(args.sheet)
+            for name in sorted({row.get("model", "") for row in rows}):
+                print(format_summary(summarize(rows, args.rater, model=name)) + "\n")
+        else:
+            both = [row for row in read_sheet(args.sheet) if row["human_label"].strip() and row["judge_label"].strip()]
+            if not both:
+                ap.exit(2, "no rows have both a human and a judge label\n")
+            kappa = cohens_kappa([row["human_label"].strip().upper() for row in both], [row["judge_label"].strip().upper() for row in both])
+            agree = sum(row["human_label"].strip().upper() == row["judge_label"].strip().upper() for row in both)
+            print(f"Human vs. judge on {len(both)} rows: agree on {agree}, Cohen's kappa {kappa:.2f}")
+    except (ValueError, FileNotFoundError) as err:
+        ap.exit(2, f"chekhov-subtext: {err}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
