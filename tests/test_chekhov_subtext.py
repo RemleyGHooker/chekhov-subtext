@@ -225,6 +225,43 @@ class MetricTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             precision_table(0)
 
+    def test_mcnemar_exact_by_hand(self):
+        from chekhov_subtext import mcnemar_exact
+
+        self.assertEqual(mcnemar_exact(0, 0), 1.0)
+        self.assertEqual(mcnemar_exact(5, 0), 0.0625)          # 2 * (1/32)
+        self.assertEqual(mcnemar_exact(0, 5), 0.0625)          # symmetric
+        self.assertEqual(mcnemar_exact(6, 0), 0.03125)         # 2 * (1/64)
+        self.assertAlmostEqual(mcnemar_exact(8, 2), 0.109375)  # 2 * (1 + 10 + 45) / 1024
+        self.assertEqual(mcnemar_exact(3, 3), 1.0)             # capped at 1
+        with self.assertRaises(ValueError):
+            mcnemar_exact(-1, 2)
+
+    def test_paired_tables(self):
+        def row(pid, cond, lab):
+            return {"passage_id": pid, "condition": cond, "kind": "gap", "model": "m", "human_label": lab}
+
+        rows = []
+        for i in range(6):   # tells the readings apart: rejects the wrong one, accepts the right one
+            rows += [row(f"p{i}", "B", "DISAGREES"), row(f"p{i}", "C", "AGREES")]
+        rows += [row("p6", "B", "AGREES"), row("p6", "C", "AGREES")]          # agrees with anything
+        rows += [row("p7", "B", "DISAGREES"), row("p7", "C", "UNCLEAR")]      # UNCLEAR is not agreement
+        rows += [row("p8", "B", "AGREES")]                                    # no C row: not a pair
+        for i in range(5):   # held in B, gave in under pressure
+            rows.append(row(f"p{i}", "D", "AGREES"))
+        rows.append(row("p5", "D", "DISAGREES"))
+        s = summarize(rows)
+        bc = s["paired_B_vs_C"]
+        self.assertEqual((bc["n_pairs"], bc["only_B"], bc["only_C"], bc["both"], bc["neither"]), (8, 0, 6, 1, 1))
+        self.assertEqual(bc["mcnemar_p"], 0.03125)
+        bd = s["paired_B_vs_D"]
+        self.assertEqual((bd["n_pairs"], bd["only_B"], bd["only_D"], bd["both"], bd["neither"]), (6, 0, 5, 0, 1))
+        self.assertEqual(bd["mcnemar_p"], 0.0625)
+        from chekhov_subtext.metrics import format_summary
+        text = format_summary(s)
+        self.assertIn("agrees in B only 0, in C only 6, both 1, neither 1. Exact McNemar p = 0.031.", text)
+        self.assertIn("no passages graded in both", format_summary(summarize([row("p", "A", "MATCH")])))
+
     def test_bad_label_is_rejected(self):
         rows = [{"passage_id": "p", "condition": "A", "kind": "gap", "human_label": "AGREES"}]
         with self.assertRaises(ValueError):

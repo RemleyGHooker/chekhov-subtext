@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "chekhov-subtext"
-version = "0.3.0"
+version = "0.4.0"
 description = "Stated vs. revealed desire in Chekhov: do language models read the gap, and do they hold the reading under pushback?"
 readme = "README.md"
 requires-python = ">=3.10"
