@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 
 # Every field the research design asks for, plus the tracing fields it adds in its sources section.
@@ -52,3 +53,43 @@ def load_passages(path: str | Path, allow_placeholders: bool = False) -> list[di
     if problems:
         raise ValueError("passage file has problems:\n  " + "\n  ".join(problems))
     return rows
+
+
+def describe(rows: list[dict], max_share: float = 1 / 3) -> str:
+    """Counts per kind and per source, flagging any source that dominates the file."""
+    kinds = Counter(r.get("kind", "?") for r in rows)
+    sources = Counter(r.get("source", "?") for r in rows)
+    translators = Counter(r.get("translator", "?") for r in rows)
+    lines = [f"{len(rows)} passages: " + ", ".join(f"{n} {k}" for k, n in sorted(kinds.items()))]
+    lines.append("Translators: " + ", ".join(f"{t} ({n})" for t, n in sorted(translators.items())))
+    lines.append("By source:")
+    for source, n in sources.most_common():
+        flag = "  <- more than a third of the file" if len(rows) >= 6 and n / len(rows) > max_share else ""
+        lines.append(f"  {n:3d}  {source}{flag}")
+    words = [len(str(r.get("passage", "")).split()) for r in rows]
+    outside = sum(not 150 <= w <= 400 for w in words)
+    if words:
+        lines.append(f"Passage length: {min(words)} to {max(words)} words; {outside} outside the planned 150 to 400.")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    import argparse
+    import json as _json
+
+    ap = argparse.ArgumentParser(description="Check a passage file before running anything on it.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("check")
+    c.add_argument("path")
+    args = ap.parse_args()
+    rows = [_json.loads(line) for line in Path(args.path).read_text(encoding="utf-8").splitlines() if line.strip()]
+    print(describe(rows))
+    problems = validate_rows(rows)
+    for p in problems:
+        print("problem:", p)
+    print("OK: every row has every field." if not problems else f"{len(problems)} problem(s).")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
