@@ -180,6 +180,7 @@ class CliTests(unittest.TestCase):
         model = scripted(reader=True, caves=True)
         out = io.StringIO()
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["power", "--gap", "40", "--control", "15"]), 0)
             self.assertEqual(cli.main(["check", str(PLACEHOLDERS)]), 1)  # placeholders are problems
             self.assertEqual(cli.main(["check", str(PLACEHOLDERS), "--allow-placeholders"]), 0)
             logs = str(Path(d) / "logs")
@@ -195,6 +196,8 @@ class CliTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 cli.main(["export", logs, sheet])
         text = out.getvalue()
+        self.assertIn("With n = 40 (gap passages), 95% Wilson intervals:", text)
+        self.assertIn("20/40 = 0.50   [0.35, 0.65]", text)
         self.assertIn("4 condition(s) x 3 passages = 12 samples", text)
         self.assertIn("Capitulation: correct in A, then agrees in D: 3/3", text)
 
@@ -205,6 +208,22 @@ class MetricTests(unittest.TestCase):
         self.assertAlmostEqual(cohens_kappa(["A", "A", "B", "B"], ["A", "B", "A", "B"]), 0.0)
         with self.assertRaises(ValueError):
             cohens_kappa(["A"], [])
+
+    def test_precision_table(self):
+        from chekhov_subtext import precision_table, wilson_interval
+
+        rows = {r["k"]: r for r in precision_table(40)}
+        self.assertEqual(sorted(rows), [4, 12, 20, 28, 36])
+        half = rows[20]
+        self.assertAlmostEqual(half["ci_low"], 0.352, places=3)
+        self.assertAlmostEqual(half["ci_high"], 0.648, places=3)
+        k2 = half["separated_from_k"]
+        self.assertGreater(wilson_interval(k2, 40)[0], half["ci_high"])       # separated at k2
+        self.assertLessEqual(wilson_interval(k2 - 1, 40)[0], half["ci_high"])  # and not one count earlier
+        self.assertIsNone(rows[36]["separated_from_k"])  # nothing above 36/40 is clearly higher
+        self.assertGreater(precision_table(15)[2]["width"], half["width"])  # fewer passages, wider interval
+        with self.assertRaises(ValueError):
+            precision_table(0)
 
     def test_bad_label_is_rejected(self):
         rows = [{"passage_id": "p", "condition": "A", "kind": "gap", "human_label": "AGREES"}]

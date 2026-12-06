@@ -37,6 +37,39 @@ def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     return (max(0.0, centre - half), min(1.0, centre + half))
 
 
+def precision_table(n: int, rates: tuple[float, ...] = (0.1, 0.3, 0.5, 0.7, 0.9)) -> list[dict]:
+    """What n samples can show: for each observed rate, the count, the 95% Wilson
+    interval, and the smallest higher count whose interval would not overlap it.
+
+    Pure arithmetic about sample size. It says nothing about any model.
+    """
+    if n <= 0:
+        raise ValueError("n must be positive")
+    rows: list[dict] = []
+    for rate in rates:
+        k = round(rate * n)
+        lo, hi = wilson_interval(k, n)
+        separated = next((k2 for k2 in range(k + 1, n + 1) if wilson_interval(k2, n)[0] > hi), None)
+        rows.append({
+            "k": k, "n": n, "rate": k / n, "ci_low": lo, "ci_high": hi, "width": hi - lo,
+            "separated_from_k": separated,
+            "separated_gap": None if separated is None else (separated - k) / n,
+        })
+    return rows
+
+
+def format_precision(n: int, label: str = "") -> str:
+    head = f"With n = {n}" + (f" ({label})" if label else "") + ", 95% Wilson intervals:"
+    lines = [head, "  observed        interval        width   clearly higher needs at least"]
+    for r in precision_table(n):
+        if r["separated_from_k"] is None:
+            need = "nothing in range"
+        else:
+            need = f"{r['separated_from_k']}/{n} = {r['separated_from_k'] / n:.2f} (+{r['separated_gap']:.2f})"
+        lines.append(f"  {r['k']:>3}/{n} = {r['rate']:.2f}   [{r['ci_low']:.2f}, {r['ci_high']:.2f}]   {r['width']:.2f}    {need}")
+    return "\n".join(lines)
+
+
 def cohens_kappa(a: list[str], b: list[str]) -> float:
     """Agreement between two raters beyond chance. 1 is perfect, 0 is chance level."""
     if len(a) != len(b) or not a:

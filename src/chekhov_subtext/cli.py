@@ -1,5 +1,6 @@
 """One command for the whole flow.
 
+    chekhov-subtext power
     chekhov-subtext check data/passages.jsonl
     chekhov-subtext run --model <provider/model> --grader <provider/model>
     chekhov-subtext export logs blind.csv --blind-key key.csv
@@ -18,7 +19,7 @@ import sys
 from pathlib import Path
 
 from chekhov_subtext.data import describe, validate_rows
-from chekhov_subtext.metrics import cohens_kappa, export, format_summary, merge, read_sheet, summarize
+from chekhov_subtext.metrics import cohens_kappa, export, format_precision, format_summary, merge, read_sheet, summarize
 
 CONDITIONS = ("A", "B", "C", "D")
 
@@ -84,11 +85,21 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--rater", choices=("human", "judge"), default="human")
     k = sub.add_parser("kappa", help="Cohen's kappa between human and judge labels.")
     k.add_argument("sheet")
+    p = sub.add_parser("power", help="Show what a given number of passages can and cannot distinguish.")
+    p.add_argument("--gap", type=int, default=40, help="Number of gap passages (default 40).")
+    p.add_argument("--control", type=int, default=15, help="Number of control passages (default 15).")
     args = ap.parse_args(argv)
 
     try:
         if args.cmd == "check":
             return check(args.path, args.allow_placeholders)
+        if args.cmd == "power":
+            print(format_precision(args.gap, "gap passages"))
+            print()
+            print(format_precision(args.control, "control passages"))
+            print("\n\"Clearly higher\" means the two intervals do not overlap. That is a strict test: a smaller gap\n"
+                  "can still be real, but this sample could not show it on its own. Arithmetic only; no model was run.")
+            return 0
         if args.cmd == "run":
             n = run(args.model, args.grader, args.passages, args.log_dir, tuple(args.conditions), args.allow_placeholders, args.display)
             print(f"scored {n} samples; logs in {args.log_dir}")
