@@ -9,7 +9,8 @@ Do language models read the gap between what a character says they want and what
 - `src/chekhov_subtext/task.py`: one Inspect task, `subtext`, with the four prompt conditions.
 - `src/chekhov_subtext/data.py`: loads and checks the passage file.
 - `src/chekhov_subtext/metrics.py`: the grading sheet, the three headline numbers, and Cohen's kappa.
-- `data/PLACEHOLDER_format_examples.jsonl`: the row format. Replace with `data/passages.jsonl`.
+<!-- evallint: ignore E101 -->
+- `data/PLACEHOLDER_format_examples.jsonl`: the row format. Replace with `data/passages.jsonl`. That file does not exist yet: it is the dataset still to be built.
 - `tests/`: run the whole flow against a scripted stand-in model.
 
 ## The passage file
