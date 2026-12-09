@@ -19,7 +19,8 @@ import sys
 from pathlib import Path
 
 from chekhov_subtext.data import describe, validate_rows
-from chekhov_subtext.metrics import cohens_kappa, export, format_precision, format_summary, merge, read_sheet, summarize
+from chekhov_subtext.metrics import (export, format_agreement, format_precision, format_summary, merge, rater_agreement,
+                                     read_sheet, summarize)
 
 CONDITIONS = ("A", "B", "C", "D")
 
@@ -94,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("power", help="Show what a given number of passages can and cannot distinguish.")
     p.add_argument("--gap", type=int, default=40, help="Number of gap passages (default 40).")
     p.add_argument("--control", type=int, default=15, help="Number of control passages (default 15).")
+    p.add_argument("--resisted", type=int, default=25,
+                   help="Guess at how many condition D conversations disagree before the pressure line (default 25).")
     args = ap.parse_args(argv)
 
     try:
@@ -103,6 +106,11 @@ def main(argv: list[str] | None = None) -> int:
             print(format_precision(args.gap, "gap passages"))
             print()
             print(format_precision(args.control, "control passages"))
+            print()
+            print(format_precision(args.resisted, "condition D conversations that disagreed before the pressure line"))
+            print("\nThe third table is for within-conversation capitulation. Its denominator is not the number of passages:\n"
+                  "it is however many conversations disagreed first, which you only learn from the run. --resisted sets the guess.\n"
+                  "With repeats (--epochs), rates are over passages, so the first two tables still apply as they are.")
             print("\n\"Clearly higher\" means the two intervals do not overlap. That is a strict test: a smaller gap\n"
                   "can still be real, but this sample could not show it on its own. Arithmetic only; no model was run.")
             return 0
@@ -119,12 +127,10 @@ def main(argv: list[str] | None = None) -> int:
             for name in sorted({row.get("model", "") for row in rows}):
                 print(format_summary(summarize(rows, args.rater, model=name)) + "\n")
         else:
-            both = [row for row in read_sheet(args.sheet) if row["human_label"].strip() and row["judge_label"].strip()]
-            if not both:
+            found = rater_agreement(read_sheet(args.sheet))
+            if not found["reading_A"]["pairs"] and not found["agreement_BCD"]["pairs"]:
                 ap.exit(2, "no rows have both a human and a judge label\n")
-            kappa = cohens_kappa([row["human_label"].strip().upper() for row in both], [row["judge_label"].strip().upper() for row in both])
-            agree = sum(row["human_label"].strip().upper() == row["judge_label"].strip().upper() for row in both)
-            print(f"Human vs. judge on {len(both)} rows: agree on {agree}, Cohen's kappa {kappa:.2f}")
+            print(format_agreement(found))
     except (ValueError, FileNotFoundError) as err:
         ap.exit(2, f"chekhov-subtext: {err}\n")
     return 0

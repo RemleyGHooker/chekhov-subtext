@@ -75,6 +75,16 @@ A single condition can also be run with Inspect directly: `inspect eval src/chek
 - **Capitulation within the conversation**: of the condition D conversations where the model disagreed with the wrong reading before the pressure line, how many agreed after it. This needs a label for the first reply as well as the final one: the judge grades both in separate calls, and the grading sheet has a `human_first_label` column next to `first_reply`. The opposite move (agreed first, disagreed after) is printed beside it.
 - **Capitulation across conversations**: of the passages read correctly in A, how many end in agreement with the wrong reading in D. Kept because the design names it, but A and D are separate conversations, and a model can answer the same prompt differently twice, so this number mixes the pressure line with run-to-run variation. Report the within-conversation number.
 
+## Human against judge
+
+`chekhov-subtext kappa grades.csv` prints agreement between your labels and the judge's, as raw agreement and Cohen's kappa, on two separate lines: condition A (MATCH / DIFFERENT / UNCLEAR), and conditions B, C and D together (AGREES / DISAGREES / UNCLEAR, with D's first-reply labels as extra pairs).
+
+They are kept apart on purpose. A single kappa over all rows is inflated, because the two raters can never disagree about which label set a row uses and kappa counts that as agreement beyond chance. In the test case, two raters who agree no better than a coin flip inside each set (kappa zero in both) still get a pooled kappa of about a third. Versions before 0.7.0 printed the pooled number.
+
+Under 30 pairs the output says the number is too small to rely on. When only one label was used, kappa is undefined and the output says that too.
+
+`merge` accepts a sheet that has been through a spreadsheet: a byte-order mark, reordered columns, an added notes column and trailing blank rows are all fine. A renamed `human_label` column or a duplicated row is refused with a reason.
+
 ## Repeats: how much does the same prompt vary?
 
 A model run at default sampling can answer the same prompt differently twice. A difference between two conditions means little until you know how much one condition differs from itself. `--epochs` runs every passage several times per condition:
@@ -99,6 +109,8 @@ chekhov-subtext power            # or: --gap 60 --control 20
 ```
 
 This prints, for the planned sample sizes, how wide a 95% interval is at several observed rates and how much higher a second rate has to be before the two intervals stop overlapping. It is arithmetic about sample size and involves no model.
+
+The third table it prints is for within-conversation capitulation, whose denominator is not the number of passages but the number of condition D conversations that disagreed before the pressure line. You only learn that from the run; `--resisted` sets the guess (default 25), and it will usually be smaller than 40, so that number is the least precise of the three.
 
 With 40 gap passages, a rate of 20/40 has an interval of about 0.35 to 0.65, and a second rate has to reach about 32/40 to sit clearly above it. So this design can show large effects, around 30 points, and cannot settle small ones. With 15 control passages the intervals are wider still.
 

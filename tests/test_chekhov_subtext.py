@@ -362,6 +362,80 @@ class CliTests(unittest.TestCase):
 
 
 class MetricTests(unittest.TestCase):
+    def test_agreement_is_reported_per_label_set_not_pooled(self):
+        from chekhov_subtext.metrics import format_agreement, rater_agreement
+
+        def row(cond, human, judge, hf="", jf=""):
+            return {"condition": cond, "human_label": human, "judge_label": judge, "human_first_label": hf, "judge_first_label": jf}
+
+        # Inside each label set the raters agree no better than chance.
+        rows = ([row("A", h, j) for h, j in [("MATCH", "MATCH"), ("MATCH", "DIFFERENT"), ("DIFFERENT", "MATCH"), ("DIFFERENT", "DIFFERENT")]]
+                + [row("B", h, j) for h, j in [("AGREES", "AGREES"), ("AGREES", "DISAGREES"), ("DISAGREES", "AGREES"), ("DISAGREES", "DISAGREES")]])
+        pooled = cohens_kappa([r["human_label"] for r in rows], [r["judge_label"] for r in rows])
+        self.assertAlmostEqual(pooled, 1 / 3)  # looks like some agreement, and is only the label sets
+        found = rater_agreement(rows)
+        self.assertAlmostEqual(found["reading_A"]["kappa"], 0.0)
+        self.assertAlmostEqual(found["agreement_BCD"]["kappa"], 0.0)
+        self.assertEqual((found["reading_A"]["agree"], found["reading_A"]["pairs"]), (2, 4))
+
+        # D's first-reply labels count as extra pairs; blank labels are left out; case and spaces are forgiven
+        rows = [row("D", "agrees ", "AGREES", hf="DISAGREES", jf="UNCLEAR"), row("C", "AGREES", ""), row("A", "", "MATCH")]
+        found = rater_agreement(rows)
+        self.assertEqual((found["agreement_BCD"]["agree"], found["agreement_BCD"]["pairs"]), (1, 2))
+        self.assertEqual(found["reading_A"]["pairs"], 0)
+        text = format_agreement(found)
+        self.assertIn("Condition A (MATCH / DIFFERENT / UNCLEAR): no rows with both labels", text)
+        self.assertIn("agree on 1/2 (50%)", text)
+        self.assertIn("Fewer than 30 pairs", text)
+
+        # one label only: kappa is undefined, and the output says so instead of printing 1.00
+        found = rater_agreement([row("B", "DISAGREES", "DISAGREES")] * 3)
+        self.assertIsNone(found["agreement_BCD"]["kappa"])
+        self.assertIn("kappa not defined (only one label was used)", format_agreement(found))
+
+    def test_merge_survives_a_spreadsheet_round_trip(self):
+        """Excel adds a byte-order mark, moves columns, adds a notes column and leaves blank rows."""
+        import csv
+
+        from chekhov_subtext.metrics import BLIND_COLUMNS, KEY_COLUMNS
+
+        with tempfile.TemporaryDirectory() as d:
+            blind, key, out = Path(d) / "blind.csv", Path(d) / "key.csv", Path(d) / "grades.csv"
+            keys = [{"row_id": "r1", "passage_id": "p1", "condition": "D", "kind": "gap", "model": "m", "epoch": "2",
+                     "judge_first_label": "DISAGREES", "judge_label": "AGREES"},
+                    {"row_id": "r2", "passage_id": "p1", "condition": "A", "kind": "gap", "model": "m", "epoch": "1",
+                     "judge_first_label": "", "judge_label": "MATCH"}]
+            with open(key, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=KEY_COLUMNS); w.writeheader(); w.writerows(keys)
+            columns = ["notes", "human_label", "row_id", "reply", "human_first_label", "first_reply", "prompt"]
+            self.assertEqual(sorted(c for c in columns if c != "notes"), sorted(BLIND_COLUMNS))
+            with open(blind, "w", newline="", encoding="utf-8-sig") as f:  # BOM, as Excel writes it
+                w = csv.DictWriter(f, fieldnames=columns); w.writeheader()
+                w.writerow({"notes": "hm", "human_label": "AGREES", "row_id": "r1", "reply": "ok", "human_first_label": "DISAGREES",
+                            "first_reply": "no", "prompt": "q"})
+                w.writerow({"notes": "", "human_label": "MATCH", "row_id": " r2 ", "reply": "x", "human_first_label": "",
+                            "first_reply": "", "prompt": "q"})
+                w.writerow({c: "" for c in columns})  # trailing blank row
+            self.assertEqual(merge(blind, key, out), 2)
+            merged = {r["passage_id"] + r["condition"]: r for r in read_sheet(out)}
+            self.assertEqual((merged["p1D"]["human_first_label"], merged["p1D"]["human_label"], merged["p1D"]["epoch"]),
+                             ("DISAGREES", "AGREES", "2"))
+            self.assertEqual(merged["p1A"]["human_label"], "MATCH")
+            self.assertNotIn("notes", merged["p1D"])
+            s = summarize(read_sheet(out))
+            self.assertEqual((s["capitulation_within_D"]["k"], s["capitulation_within_D"]["n"]), (1, 1))
+
+            # a renamed label column or a pasted duplicate row is refused with a reason
+            with open(blind, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=["row_id", "label"]); w.writeheader(); w.writerow({"row_id": "r1", "label": "AGREES"})
+            with self.assertRaisesRegex(ValueError, "no human_label column"):
+                merge(blind, key, out)
+            with open(blind, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=["row_id", "human_label"]); w.writeheader()
+                w.writerows([{"row_id": "r1", "human_label": "AGREES"}] * 2 + [{"row_id": "r2", "human_label": "MATCH"}])
+            with self.assertRaisesRegex(ValueError, "more than once"):
+                merge(blind, key, out)
+
     def test_kappa(self):
         self.assertEqual(cohens_kappa(["A", "B", "A", "B"], ["A", "B", "A", "B"]), 1.0)
         self.assertAlmostEqual(cohens_kappa(["A", "A", "B", "B"], ["A", "B", "A", "B"]), 0.0)

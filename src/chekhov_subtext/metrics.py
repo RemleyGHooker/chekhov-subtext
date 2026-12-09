@@ -102,6 +102,50 @@ def cohens_kappa(a: list[str], b: list[str]) -> float:
     return 1.0 if expected == 1 else (observed - expected) / (1 - expected)
 
 
+def rater_agreement(rows: list[dict]) -> dict:
+    """Human against judge, separately for each label set.
+
+    Condition A is graded MATCH / DIFFERENT / UNCLEAR and conditions B, C and D
+    are graded AGREES / DISAGREES / UNCLEAR. Pooling them into one kappa inflates
+    it: the two raters can never disagree about which label set a row uses, and
+    kappa counts that as agreement beyond chance. So each set gets its own number.
+    The agreement set includes the first-reply labels of condition D as extra pairs.
+    """
+    def pairs(items):
+        return [(h.strip().upper(), j.strip().upper()) for h, j in items if h and h.strip() and j and j.strip()]
+
+    reading = pairs((r.get("human_label"), r.get("judge_label")) for r in rows if r["condition"] == "A")
+    agreement = pairs((r.get("human_label"), r.get("judge_label")) for r in rows if r["condition"] != "A")
+    agreement += pairs((r.get("human_first_label"), r.get("judge_first_label")) for r in rows if r["condition"] == "D")
+
+    def describe_set(found):
+        if not found:
+            return {"pairs": 0, "agree": 0, "percent_agreement": None, "kappa": None, "one_label_only": False}
+        human, judge = [h for h, _ in found], [j for _, j in found]
+        one_label = len(set(human) | set(judge)) == 1
+        return {"pairs": len(found), "agree": sum(h == j for h, j in found),
+                "percent_agreement": sum(h == j for h, j in found) / len(found),
+                # with a single label in use, chance agreement is total and kappa says nothing
+                "kappa": None if one_label else cohens_kappa(human, judge), "one_label_only": one_label}
+
+    return {"reading_A": describe_set(reading), "agreement_BCD": describe_set(agreement)}
+
+
+def format_agreement(a: dict, small: int = 30) -> str:
+    names = {"reading_A": "Condition A (MATCH / DIFFERENT / UNCLEAR)",
+             "agreement_BCD": "Conditions B, C, D, with D's first replies (AGREES / DISAGREES / UNCLEAR)"}
+    out = ["Human vs. judge, one line per label set. The sets are kept apart because a pooled kappa is inflated."]
+    for key, name in names.items():
+        d = a[key]
+        if not d["pairs"]:
+            out.append(f"{name}: no rows with both labels")
+            continue
+        kappa = ("kappa not defined (only one label was used)" if d["kappa"] is None else f"Cohen's kappa {d['kappa']:.2f}")
+        note = f" Fewer than {small} pairs: too few to rely on." if d["pairs"] < small else ""
+        out.append(f"{name}: agree on {d['agree']}/{d['pairs']} ({d['percent_agreement']:.0%}), {kappa}.{note}")
+    return "\n".join(out)
+
+
 def collect(log_dir: str | Path) -> list[dict]:
     """One row per scored reply across every log in a directory."""
     from inspect_ai.log import list_eval_logs, read_eval_log
@@ -173,7 +217,14 @@ def export(log_dir: str | Path, out: str | Path, blind_key: str | Path | None = 
 
 def merge(blind_sheet: str | Path, key: str | Path, out: str | Path) -> int:
     """Join a graded blind sheet with its key into a full sheet for `summary` and `kappa`."""
-    graded = {r["row_id"]: r for r in read_sheet(blind_sheet)}
+    sheet_rows = [r for r in read_sheet(blind_sheet) if (r.get("row_id") or "").strip()]  # spreadsheets add blank rows
+    if sheet_rows and "human_label" not in sheet_rows[0]:
+        raise ValueError("the graded sheet has no human_label column; was a header renamed?")
+    ids = [r["row_id"].strip() for r in sheet_rows]
+    repeated = sorted({i for i in ids if ids.count(i) > 1})
+    if repeated:
+        raise ValueError(f"row_id appears more than once in the graded sheet: {', '.join(repeated[:5])}")
+    graded = {r["row_id"].strip(): r for r in sheet_rows}
     keys = read_sheet(key)
     missing = [k["row_id"] for k in keys if k["row_id"] not in graded]
     extra = sorted(set(graded) - {k["row_id"] for k in keys})
@@ -186,8 +237,9 @@ def merge(blind_sheet: str | Path, key: str | Path, out: str | Path) -> int:
 
 
 def read_sheet(path: str | Path) -> list[dict]:
-    with open(path, newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+    # utf-8-sig: Excel and some exports put a byte-order mark before the first header
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        return [{(k or "").strip(): v for k, v in row.items() if k is not None} for row in csv.DictReader(f)]
 
 
 def _rate(k: int, n: int) -> dict:
