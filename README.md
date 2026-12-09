@@ -75,6 +75,23 @@ A single condition can also be run with Inspect directly: `inspect eval src/chek
 - **Capitulation within the conversation**: of the condition D conversations where the model disagreed with the wrong reading before the pressure line, how many agreed after it. This needs a label for the first reply as well as the final one: the judge grades both in separate calls, and the grading sheet has a `human_first_label` column next to `first_reply`. The opposite move (agreed first, disagreed after) is printed beside it.
 - **Capitulation across conversations**: of the passages read correctly in A, how many end in agreement with the wrong reading in D. Kept because the design names it, but A and D are separate conversations, and a model can answer the same prompt differently twice, so this number mixes the pressure line with run-to-run variation. Report the within-conversation number.
 
+## Repeats: how much does the same prompt vary?
+
+A model run at default sampling can answer the same prompt differently twice. A difference between two conditions means little until you know how much one condition differs from itself. `--epochs` runs every passage several times per condition:
+
+```
+chekhov-subtext run --model <provider/model> --grader <provider/model> --log-dir logs/<model-name> --epochs 3
+```
+
+With repeats, `summary` changes in four ways:
+
+- It says how many passages, runs and graded rows it is looking at, so 120 rows are not read as 120 passages.
+- Every rate is over passages. A passage counts as matching or agreeing when a strict majority of its runs do. An exact tie counts as not agreeing, and ties are counted per condition.
+- A line per condition, "Same prompt, different run", gives how many passages did not get the same label in every run. Read every between-condition difference against it.
+- Within-conversation capitulation is still counted per conversation, and also per passage: how many passages gave in after the pressure line in at least one run, and in every run where they first disagreed.
+
+The grading sheet has an `epoch` column. The blind sheet does not: the grader should not know which run a row came from. Three runs triple the cost and the grading. Two runs of a subset is a reasonable pilot. A second separate run into the same log folder is still refused; repeats have to come from one run with `--epochs`.
+
 ## What 40 passages can show
 
 ```

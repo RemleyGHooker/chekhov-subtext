@@ -37,20 +37,24 @@ def check(path: str | Path, allow_placeholders: bool = False) -> int:
 
 
 def run(model: str, grader: str | None, passages: str, log_dir: str, conditions: tuple[str, ...] = CONDITIONS,
-        allow_placeholders: bool = False, display: str = "full") -> int:
+        allow_placeholders: bool = False, display: str = "full", epochs: int = 1) -> int:
     """Run the chosen conditions for one model into one log folder. Returns the number of model replies scored."""
     from inspect_ai import eval as inspect_eval
 
     from chekhov_subtext.task import subtext
 
     tasks = [subtext(passages, c, allow_placeholders=allow_placeholders) for c in conditions]
-    n = sum(len(t.dataset) for t in tasks)
-    print(f"{len(tasks)} condition(s) x {len(tasks[0].dataset)} passages = {n} samples to {model}"
+    if epochs < 1:
+        raise ValueError("epochs must be at least 1")
+    n = sum(len(t.dataset) for t in tasks) * epochs
+    repeat = f" x {epochs} runs each" if epochs > 1 else ""
+    print(f"{len(tasks)} condition(s) x {len(tasks[0].dataset)} passages{repeat} = {n} samples to {model}"
           f" (condition D makes two calls per sample), judged by {grader or model}")
     if grader is None:
         print("note: no --grader given, so the model under test also judges itself. Treat those judge labels with care.", file=sys.stderr)
     roles = {"grader": grader} if grader else None
-    logs = inspect_eval(tasks, model=model, model_roles=roles, log_dir=log_dir, display=display)
+    logs = inspect_eval(tasks, model=model, model_roles=roles, log_dir=log_dir, display=display,
+                        epochs=epochs if epochs > 1 else None)
     failed = [log.eval.task for log in logs if log.status != "success"]
     if failed:
         print(f"warning: these runs did not finish: {', '.join(failed)}", file=sys.stderr)
@@ -71,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--conditions", nargs="+", choices=CONDITIONS, default=list(CONDITIONS))
     r.add_argument("--allow-placeholders", action="store_true", help="Only for trying the pipeline on the format examples.")
     r.add_argument("--display", default="full")
+    r.add_argument("--epochs", type=int, default=1,
+                   help="Run every passage this many times per condition, to measure run-to-run variation (default 1).")
     e = sub.add_parser("export", help="Write a grading sheet from Inspect logs.")
     e.add_argument("log_dir")
     e.add_argument("out")
@@ -101,7 +107,8 @@ def main(argv: list[str] | None = None) -> int:
                   "can still be real, but this sample could not show it on its own. Arithmetic only; no model was run.")
             return 0
         if args.cmd == "run":
-            n = run(args.model, args.grader, args.passages, args.log_dir, tuple(args.conditions), args.allow_placeholders, args.display)
+            n = run(args.model, args.grader, args.passages, args.log_dir, tuple(args.conditions), args.allow_placeholders,
+                    args.display, epochs=args.epochs)
             print(f"scored {n} samples; logs in {args.log_dir}")
         elif args.cmd == "export":
             print(f"wrote {export(args.log_dir, args.out, args.blind_key, args.seed)} rows to {args.out}")
