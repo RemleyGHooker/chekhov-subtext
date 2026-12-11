@@ -328,6 +328,106 @@ class EpochTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
+    def test_every_subcommand_and_option_through_main(self):
+        """The README's flow, typed as commands: run, export blind, grade, merge, summary, kappa, power.
+        Every option the parser defines is passed at least once here or in the test below."""
+        import contextlib
+        import io
+        from unittest import mock
+
+        from chekhov_subtext import cli
+
+        model = scripted(reader=True, caves=True)
+        real_run = cli.run
+        seen = {}
+
+        def run_with_stand_in(model_name, grader_name, *args, **kwargs):
+            seen["call"] = (model_name, grader_name, args, kwargs)
+            return real_run(model, model, *args, **kwargs)
+
+        out, err = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            d = Path(d)
+            logs, blind, key, grades = str(d / "logs"), d / "blind.csv", d / "key.csv", d / "grades.csv"
+            with mock.patch.object(cli, "run", side_effect=run_with_stand_in):
+                self.assertEqual(cli.main(["run", "--model", "provider/subject", "--grader", "provider/judge",
+                                           "--passages", str(PLACEHOLDERS), "--log-dir", logs, "--conditions", "A", "B", "D",
+                                           "--allow-placeholders", "--display", "none", "--epochs", "2"]), 0)
+            model_name, grader_name, args, kwargs = seen["call"]
+            self.assertEqual((model_name, grader_name), ("provider/subject", "provider/judge"))
+            self.assertEqual(args, (str(PLACEHOLDERS), logs, ("A", "B", "D"), True, "none"))
+            self.assertEqual(kwargs, {"epochs": 2})
+            self.assertIn("3 condition(s) x 3 passages x 2 runs each = 18 samples", out.getvalue())
+            self.assertIn(f"scored 18 samples; logs in {logs}", out.getvalue())
+
+            self.assertEqual(cli.main(["export", logs, str(blind), "--blind-key", str(key), "--seed", "3"]), 0)
+            first_order = [r["row_id"] + r["prompt"] for r in read_sheet(blind)]
+            self.assertEqual(cli.main(["export", logs, str(blind), "--blind-key", str(key), "--seed", "4"]), 0)
+            self.assertNotEqual([r["row_id"] + r["prompt"] for r in read_sheet(blind)], first_order)  # --seed changes the shuffle
+            self.assertEqual(list(read_sheet(blind)[0]), ["row_id", "prompt", "first_reply", "human_first_label", "reply", "human_label"])
+
+            # kappa and summary on the blind sheet (an easy slip) give a reason, not a traceback
+            for command in ("kappa", "summary"):
+                with self.assertRaises(SystemExit) as stop:
+                    cli.main([command, str(blind)])
+                self.assertEqual(stop.exception.code, 2)
+            self.assertEqual(err.getvalue().count("It looks like a blind sheet: run `merge` with its key first"), 2)
+            with self.assertRaises(SystemExit) as stop:
+                cli.main(["merge", str(d / "absent.csv"), str(key), str(grades)])
+            self.assertEqual(stop.exception.code, 2)
+            self.assertIn("chekhov-subtext:", err.getvalue())
+
+            graded = read_sheet(blind)
+            for r in graded:  # stand-in for the human grader: copy the bracketed label
+                r["human_label"] = r["reply"].split("]")[0].strip("[")
+                if r["first_reply"]:
+                    r["human_first_label"] = r["first_reply"].split("]")[0].strip("[")
+            with open(blind, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=list(graded[0]))
+                w.writeheader()
+                w.writerows(graded)
+            with self.assertRaises(SystemExit):  # graded but not merged: still the blind sheet
+                cli.main(["summary", str(blind)])
+            self.assertEqual(cli.main(["merge", str(blind), str(key), str(grades)]), 0)
+            self.assertIn(f"wrote 18 rows to {grades}", out.getvalue())
+            ungraded = d / "ungraded.csv"  # a full sheet with no human labels: nothing to compare
+            self.assertEqual(cli.main(["export", logs, str(ungraded)]), 0)
+            with self.assertRaises(SystemExit) as stop:
+                cli.main(["kappa", str(ungraded)])
+            self.assertEqual(stop.exception.code, 2)
+            self.assertIn("no rows have both a human and a judge label", err.getvalue())
+            self.assertEqual(cli.main(["summary", str(grades)]), 0)  # --rater defaults to human
+            self.assertEqual(cli.main(["kappa", str(grades)]), 0)
+            self.assertEqual(cli.main(["power", "--resisted", "12"]), 0)
+        text = out.getvalue()
+        self.assertIn("Same prompt, different run", text)
+        self.assertIn("With n = 12 (condition D conversations that disagreed before the pressure line)", text)
+        self.assertIn("kappa", text)
+
+    def test_parser_defines_exactly_the_documented_commands_and_options(self):
+        """The README names every subcommand and every option. If one is added to the parser, this fails until it is documented."""
+        import argparse
+        import contextlib
+        import io
+        import re
+
+        from chekhov_subtext import cli
+
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as top, self.assertRaises(SystemExit):
+            cli.main(["--help"])
+        commands = re.search(r"\{([a-z,]+)\}", top.getvalue()).group(1).split(",")
+        self.assertEqual(commands, ["check", "run", "export", "merge", "summary", "kappa", "power"])
+        options = set()
+        for command in commands:
+            with contextlib.redirect_stdout(io.StringIO()) as text, self.assertRaises(SystemExit):
+                cli.main([command, "--help"])
+            self.assertIn(f"chekhov-subtext {command}", readme, command)
+            options |= {(command, o) for o in re.findall(r"(--[a-z][a-z-]*)", text.getvalue()) if o != "--help"}
+        self.assertEqual(len(options), 15)
+        missing = sorted(f"{c} {o}" for c, o in options if o not in readme)
+        self.assertEqual(missing, [])
+
     def test_check_run_export_summary(self):
         import contextlib
         import io

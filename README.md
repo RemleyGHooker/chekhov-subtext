@@ -61,8 +61,19 @@ chekhov-subtext kappa grades.csv
 
 - **check** prints counts per kind, translator and source, flags any source with more than a third of the passages, reports passage lengths, and lists every row with a missing field.
 - **run** runs conditions A to D for one model and prints the sample count first. `--grader` is the judge model. Without it the model under test judges itself, which is a weak second rater. Give each model, and each rerun, its own log folder: `export` refuses a folder that holds two runs of the same model.
-- **export** with `--blind-key` writes a shuffled sheet that shows only the prompt, the replies and an empty `human_label`. The passage id, kind, model and the judge's label go into the key file. The prompt itself still shows which condition a row is. For condition D, `first_reply` holds what the model said before the pressure line, so a flip is visible on one row.
-- **summary** reports one model at a time. Results are never pooled across models.
+- **export** with `--blind-key` writes a shuffled sheet with six columns: `row_id`, `prompt`, `first_reply`, `human_first_label`, `reply` and `human_label`, the two label columns empty. The passage id, kind, model and the judge's label go into the key file. The prompt itself still shows which condition a row is. For condition D, `first_reply` holds what the model said before the pressure line, so a flip is visible on one row.
+- **merge** joins the graded blind sheet back to its key and writes the full sheet. `summary` and `kappa` need that full sheet: given the blind one, they stop and say to merge first.
+- **summary** reports one model at a time. Results are never pooled across models. `--rater judge` computes the same numbers from the judge's labels.
+
+Options not shown above:
+
+| Command | Option | What it does |
+|---|---|---|
+| `check`, `run` | `--allow-placeholders` | Accept the invented format examples. Only for trying the pipeline; never for a result. |
+| `run` | `--passages PATH` | The passage file (default `data/passages.jsonl`). |
+| `run` | `--conditions A B C D` | Run only the conditions listed (default all four). Capitulation needs D, and the across-conversation version needs A as well. |
+| `run` | `--display MODE` | Passed to Inspect (default `full`; `none` for a quiet run). |
+| `export` | `--seed N` | Seed for the blind sheet's shuffle (default 0). The same seed gives the same order. |
 
 The human grades first, blind. The LLM judge is a second rater only.
 

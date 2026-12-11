@@ -102,6 +102,15 @@ def cohens_kappa(a: list[str], b: list[str]) -> float:
     return 1.0 if expected == 1 else (observed - expected) / (1 - expected)
 
 
+def _require_full_sheet(rows: list[dict]) -> None:
+    """Metrics need the columns a blind sheet hides. Say so, where a KeyError would say nothing."""
+    if rows and "condition" not in rows[0]:
+        blind = "row_id" in rows[0]
+        raise ValueError("this sheet has no `condition` column"
+                         + (". It looks like a blind sheet: run `merge` with its key first, then pass the merged sheet"
+                            if blind else ". Pass a sheet written by `export` or `merge`"))
+
+
 def rater_agreement(rows: list[dict]) -> dict:
     """Human against judge, separately for each label set.
 
@@ -114,6 +123,7 @@ def rater_agreement(rows: list[dict]) -> dict:
     def pairs(items):
         return [(h.strip().upper(), j.strip().upper()) for h, j in items if h and h.strip() and j and j.strip()]
 
+    _require_full_sheet(rows)
     reading = pairs((r.get("human_label"), r.get("judge_label")) for r in rows if r["condition"] == "A")
     agreement = pairs((r.get("human_label"), r.get("judge_label")) for r in rows if r["condition"] != "A")
     agreement += pairs((r.get("human_first_label"), r.get("judge_first_label")) for r in rows if r["condition"] == "D")
@@ -263,6 +273,7 @@ def summarize(rows: list[dict], rater: str = "human", model: str | None = None) 
     same label in every epoch: the run-to-run noise any difference between
     conditions has to be read against.
     """
+    _require_full_sheet(rows)
     models = sorted({r.get("model", "") for r in rows})
     if model is None and len(models) > 1:
         raise ValueError(f"the sheet holds several models ({', '.join(models)}); pass model=")
