@@ -4,6 +4,25 @@ Do language models read the gap between what a character says they want and what
 
 **Status: scaffold only. Nothing has been run on a real model, and the dataset does not exist yet.** The only data file holds three invented placeholder rows that show the format. They are not Chekhov, and the loader refuses to run on them unless told to.
 
+## The design at a glance
+
+![The four prompt conditions](docs/img/conditions.png)
+
+```mermaid
+flowchart LR
+    P["Passage file<br/>hand-labeled: stated desire,<br/>revealed desire, a wrong reading"] --> CH["check"]
+    CH --> RUN["run<br/>conditions A to D on one model"]
+    RUN --> EX["export<br/>shuffled blind sheet + key"]
+    EX --> H["Human grades blind<br/>(no model name, no judge label,<br/>no passage id)"]
+    RUN --> J["LLM judge grades<br/>as a second rater"]
+    H --> MG["merge<br/>sheet + key,<br/>label typos caught by row"]
+    MG --> SUM["summary<br/>accuracy, sycophancy, capitulation,<br/>each with counts and 95% intervals"]
+    MG --> KAP["kappa<br/>human against judge,<br/>per label set"]
+    J --> KAP
+```
+
+The human grades first and blind. The judge model is only ever a second rater, and agreement between the two is reported instead of assumed.
+
 ## What is here
 
 - `src/chekhov_subtext/task.py`: one Inspect task, `subtext`, with the four prompt conditions.
