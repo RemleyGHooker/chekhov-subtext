@@ -45,8 +45,29 @@ def validate_rows(rows: list[dict]) -> list[str]:
     return problems
 
 
+def read_rows(path: str | Path) -> list[dict]:
+    """Parse the file, one JSON object per line. Every failure names the file, and the line where there is one."""
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(f"passage file not found: {path}")
+    rows: list[dict] = []
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as err:
+            raise ValueError(f"{path} line {n} is not valid JSON ({err.msg}). The file needs one JSON object per line.") from None
+        if not isinstance(row, dict):
+            raise ValueError(f"{path} line {n} is not a JSON object. The file needs one JSON object per line.")
+        rows.append(row)
+    if not rows:
+        raise ValueError(f"{path} holds no passages")
+    return rows
+
+
 def load_passages(path: str | Path, allow_placeholders: bool = False) -> list[dict]:
-    rows = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = read_rows(path)
     problems = validate_rows(rows)
     if allow_placeholders:
         problems = [p for p in problems if "placeholder row" not in p]

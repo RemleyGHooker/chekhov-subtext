@@ -212,6 +212,8 @@ def export(log_dir: str | Path, out: str | Path, blind_key: str | Path | None = 
     the grader cannot see them. `merge` joins the two back together afterwards.
     """
     rows = collect(log_dir)
+    if not rows:  # do not leave an empty sheet behind that looks like a finished export
+        raise ValueError(f"no chekhov-subtext results found in {log_dir}. Pass the --log-dir that `run` wrote to")
     if blind_key is None:
         _write(out, SHEET_COLUMNS, rows)
         return len(rows)
@@ -228,7 +230,9 @@ def export(log_dir: str | Path, out: str | Path, blind_key: str | Path | None = 
 def merge(blind_sheet: str | Path, key: str | Path, out: str | Path) -> int:
     """Join a graded blind sheet with its key into a full sheet for `summary` and `kappa`."""
     sheet_rows = [r for r in read_sheet(blind_sheet) if (r.get("row_id") or "").strip()]  # spreadsheets add blank rows
-    if sheet_rows and "human_label" not in sheet_rows[0]:
+    if not sheet_rows:
+        raise ValueError(f"the graded sheet {blind_sheet} has no rows")
+    if "human_label" not in sheet_rows[0]:
         raise ValueError("the graded sheet has no human_label column; was a header renamed?")
     ids = [r["row_id"].strip() for r in sheet_rows]
     repeated = sorted({i for i in ids if ids.count(i) > 1})
@@ -241,6 +245,18 @@ def merge(blind_sheet: str | Path, key: str | Path, out: str | Path) -> int:
     if missing or extra:
         raise ValueError(f"sheet and key do not match: {len(missing)} row(s) missing from the sheet, {len(extra)} unknown row(s) in it")
     rows = [{**graded[k["row_id"]], **k} for k in keys]
+    # A typo in a label is caught here, by row_id, because the grader can find a row_id in the
+    # blind sheet. Left to `summary`, the error could only name a passage the blind sheet hides.
+    bad = []
+    for r in rows:
+        allowed = LABELS.get(r.get("condition", ""), ())
+        for column in ("human_label", "human_first_label"):
+            value = (r.get(column) or "").strip()
+            if value and allowed and value.upper() not in allowed:
+                bad.append(f"{r['row_id']} {column} {value!r} (allowed: {' / '.join(allowed)})")
+    if bad:
+        more = f", and {len(bad) - 8} more" if len(bad) > 8 else ""
+        raise ValueError(f"{len(bad)} label(s) in the graded sheet are not ones this row can take: " + "; ".join(bad[:8]) + more)
     rows.sort(key=lambda r: (r["model"], r["condition"], r["passage_id"], int(r.get("epoch") or 1)))
     _write(out, SHEET_COLUMNS, rows)
     return len(rows)

@@ -601,5 +601,96 @@ class MetricTests(unittest.TestCase):
             summarize(rows)
 
 
+
+class NothingToWorkOnTests(unittest.TestCase):
+    """0.7.2: empty and malformed inputs stop with a reason and exit status 2.
+    Before, an empty passage file was reported as OK, and `export` and `summary` printed nothing and exited 0."""
+
+    def _fails(self, argv, *needles):
+        import contextlib
+        import io
+
+        from chekhov_subtext import cli
+
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stop:
+            cli.main(argv)
+        self.assertEqual(stop.exception.code, 2, argv)
+        for needle in needles:
+            self.assertIn(needle, err.getvalue())
+        self.assertNotIn("Traceback", err.getvalue())
+
+    def test_check_and_load(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "empty.jsonl").write_text("\n\n")
+            (d / "garbage.jsonl").write_text(PLACEHOLDERS.read_text().splitlines()[0] + "\n{not json\n")
+            (d / "list.jsonl").write_text("[1, 2]\n")
+            self._fails(["check", str(d / "empty.jsonl")], "holds no passages")
+            self._fails(["check", str(d / "garbage.jsonl")], "garbage.jsonl line 2 is not valid JSON")
+            self._fails(["check", str(d / "list.jsonl")], "line 1 is not a JSON object")
+            self._fails(["check", str(d / "absent.jsonl")], "passage file not found")
+            with self.assertRaises(ValueError):
+                load_passages(d / "empty.jsonl")
+
+    def test_export_summary_and_merge(self):
+        import contextlib
+        import io
+
+        from chekhov_subtext import cli
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "nologs").mkdir()
+            self._fails(["export", str(d / "nologs"), str(d / "sheet.csv")], "no chekhov-subtext results found")
+            self.assertFalse((d / "sheet.csv").exists())  # no empty sheet left behind
+            self._fails(["export", str(d / "nologs"), str(d / "b.csv"), "--blind-key", str(d / "k.csv")], "no chekhov-subtext results found")
+            self.assertFalse((d / "b.csv").exists() or (d / "k.csv").exists())
+
+            logs = str(d / "logs")
+            inspect_eval([subtext(str(PLACEHOLDERS), c, allow_placeholders=True) for c in "ABD"],
+                         model=scripted(reader=True, caves=True), log_dir=logs, display="none")
+            blind, key, grades = d / "blind.csv", d / "key.csv", d / "grades.csv"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.main(["export", logs, str(blind), "--blind-key", str(key)]), 0)
+                self.assertEqual(cli.main(["merge", str(blind), str(key), str(grades)]), 0)  # merged, nothing graded yet
+            self._fails(["summary", str(grades)], "no row in", "has a human label", "--rater judge")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.main(["summary", str(grades), "--rater", "judge"]), 0)
+
+            header = blind.read_text(encoding="utf-8").splitlines()[0]
+            (d / "norows.csv").write_text(header + "\n")
+            (d / "nothing.csv").write_text("")
+            self._fails(["merge", str(d / "norows.csv"), str(key), str(d / "x.csv")], "has no rows")
+            self._fails(["summary", str(d / "nothing.csv")], "has no rows")
+            self.assertFalse((d / "x.csv").exists())
+
+            # label typos are caught at merge, by row_id, with the labels that row can take
+            keyed = {r["row_id"]: r["condition"] for r in read_sheet(key)}
+            rows = read_sheet(blind)
+            first_a = next(r for r in rows if keyed[r["row_id"]] == "A")
+            first_d = next(r for r in rows if keyed[r["row_id"]] == "D")
+            for r in rows:
+                r["human_label"] = "match" if keyed[r["row_id"]] == "A" else " Agrees "  # case and spaces are fine
+            first_a["human_label"] = "AGREES"       # a real label, but not one condition A takes
+            first_d["human_first_label"] = "YES"
+            with open(d / "typo.csv", "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=list(rows[0]))
+                w.writeheader()
+                w.writerows(rows)
+            self._fails(["merge", str(d / "typo.csv"), str(key), str(d / "y.csv")],
+                        "2 label(s)", f"{first_a['row_id']} human_label 'AGREES' (allowed: MATCH / DIFFERENT / UNCLEAR)",
+                        f"{first_d['row_id']} human_first_label 'YES' (allowed: AGREES / DISAGREES / UNCLEAR)")
+            self.assertFalse((d / "y.csv").exists())
+            first_a["human_label"], first_d["human_first_label"] = "MATCH", "disagrees"
+            with open(d / "fixed.csv", "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=list(rows[0]))
+                w.writeheader()
+                w.writerows(rows)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.main(["merge", str(d / "fixed.csv"), str(key), str(d / "z.csv")]), 0)
+                self.assertEqual(cli.main(["summary", str(d / "z.csv")]), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

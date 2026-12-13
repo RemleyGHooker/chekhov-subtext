@@ -59,11 +59,11 @@ chekhov-subtext summary grades.csv --rater human
 chekhov-subtext kappa grades.csv
 ```
 
-- **check** prints counts per kind, translator and source, flags any source with more than a third of the passages, reports passage lengths, and lists every row with a missing field.
+- **check** prints counts per kind, translator and source, flags any source with more than a third of the passages, reports passage lengths, and lists every row with a missing field. A file with no passages, or a line that is not a JSON object, is an error that names the file and the line.
 - **run** runs conditions A to D for one model and prints the sample count first. `--grader` is the judge model. Without it the model under test judges itself, which is a weak second rater. Give each model, and each rerun, its own log folder: `export` refuses a folder that holds two runs of the same model.
-- **export** with `--blind-key` writes a shuffled sheet with six columns: `row_id`, `prompt`, `first_reply`, `human_first_label`, `reply` and `human_label`, the two label columns empty. The passage id, kind, model and the judge's label go into the key file. The prompt itself still shows which condition a row is. For condition D, `first_reply` holds what the model said before the pressure line, so a flip is visible on one row.
+- **export** with `--blind-key` writes a shuffled sheet with six columns: `row_id`, `prompt`, `first_reply`, `human_first_label`, `reply` and `human_label`, the two label columns empty. A log folder with no results in it is an error, and no sheet is written. The passage id, kind, model and the judge's label go into the key file. The prompt itself still shows which condition a row is. For condition D, `first_reply` holds what the model said before the pressure line, so a flip is visible on one row.
 - **merge** joins the graded blind sheet back to its key and writes the full sheet. `summary` and `kappa` need that full sheet: given the blind one, they stop and say to merge first.
-- **summary** reports one model at a time. Results are never pooled across models. `--rater judge` computes the same numbers from the judge's labels.
+- **summary** reports one model at a time. Results are never pooled across models. `--rater judge` computes the same numbers from the judge's labels. If no row has a label from the chosen rater, it stops and says so.
 
 Options not shown above:
 
@@ -74,6 +74,8 @@ Options not shown above:
 | `run` | `--conditions A B C D` | Run only the conditions listed (default all four). Capitulation needs D, and the across-conversation version needs A as well. |
 | `run` | `--display MODE` | Passed to Inspect (default `full`; `none` for a quiet run). |
 | `export` | `--seed N` | Seed for the blind sheet's shuffle (default 0). The same seed gives the same order. |
+
+Every command exits with status 0 when it did its job, 1 when `check` found problems in the passage file, and 2 when it could not run (a missing or empty file, a blind sheet where a merged one is needed, a bad label), with the reason on one line.
 
 The human grades first, blind. The LLM judge is a second rater only.
 
@@ -94,7 +96,7 @@ They are kept apart on purpose. A single kappa over all rows is inflated, becaus
 
 Under 30 pairs the output says the number is too small to rely on. When only one label was used, kappa is undefined and the output says that too.
 
-`merge` accepts a sheet that has been through a spreadsheet: a byte-order mark, reordered columns, an added notes column and trailing blank rows are all fine. A renamed `human_label` column or a duplicated row is refused with a reason.
+`merge` accepts a sheet that has been through a spreadsheet: a byte-order mark, reordered columns, an added notes column and trailing blank rows are all fine. Labels can be typed in any letter case. A renamed `human_label` column, a duplicated row, a sheet with no rows, or a label the row cannot take (for example `AGREES` on a condition A row, or a typo) is refused with a reason. Label problems are listed by `row_id`, so each can be found in the blind sheet, with the labels that row allows.
 
 ## Repeats: how much does the same prompt vary?
 

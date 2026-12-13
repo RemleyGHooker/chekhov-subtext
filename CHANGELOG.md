@@ -2,6 +2,15 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## 0.7.2 (2026-12-12)
+- All 7 subcommands and all 15 options in the README were run from a clean install on the three invented placeholder rows with a scripted stand-in: check, run (plain, `--conditions B D`, `--epochs 3`, no `--grader`), export (full and blind, `--seed`), merge, summary (both raters), kappa, power. Column names, messages and the documented refusals (blind sheet given to summary or kappa, a second run in one log folder, a renamed column) matched the README. Five inputs with nothing in them were handled badly and are fixed.
+- Fix: `check` on an empty passage file printed "OK: every row has every field" and exited 0. It is now an error. A line that is not valid JSON is reported with the file name and line number.
+- Fix: `export` on a log folder with no results wrote a header-only sheet and exited 0. It now stops, and writes nothing.
+- Fix: `summary` on a sheet with no rows printed nothing and exited 0, and on a sheet where the chosen rater has no labels it printed a page of "no graded rows". Both now stop with one line saying what is missing.
+- Fix: `merge` on a sheet with no rows said only that the sheet and key do not match. It now says the sheet has no rows.
+- New: `merge` checks every label against the labels its row can take and lists the bad ones by `row_id`. Before, a typo passed through `merge` and was caught by `summary`, which could only name the passage id and condition, and the blind sheet shows neither. Letter case and surrounding spaces are still accepted.
+- README: the above, and the three exit statuses.
+
 ## 0.7.1 (2026-12-10)
 - Fix: `kappa` or `summary` given the blind sheet (an easy slip, since it is the file you just graded) stopped with a Python traceback. They now stop with a sentence saying to run `merge` first. Found by typing the README's flow through the command line in a test.
 - README: six options the command line had and the README never named are now in a table (`--allow-placeholders` on `check` and `run`; `--passages`, `--conditions` and `--display` on `run`; `--seed` on `export`), and the blind sheet's six columns are listed by name.

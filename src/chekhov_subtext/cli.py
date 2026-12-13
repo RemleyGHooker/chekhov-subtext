@@ -14,11 +14,10 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
-from chekhov_subtext.data import describe, validate_rows
+from chekhov_subtext.data import describe, read_rows, validate_rows
 from chekhov_subtext.metrics import (export, format_agreement, format_precision, format_summary, merge, rater_agreement,
                                      read_sheet, summarize)
 
@@ -26,7 +25,7 @@ CONDITIONS = ("A", "B", "C", "D")
 
 
 def check(path: str | Path, allow_placeholders: bool = False) -> int:
-    rows = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = read_rows(path)
     print(describe(rows))
     problems = validate_rows(rows)
     if allow_placeholders:
@@ -124,6 +123,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {merge(args.blind_sheet, args.key, args.out)} rows to {args.out}")
         elif args.cmd == "summary":
             rows = read_sheet(args.sheet)
+            if not rows:
+                raise ValueError(f"{args.sheet} has no rows")
+            if not any((row.get(f"{args.rater}_label") or "").strip() for row in rows) and "condition" in rows[0]:
+                other = "judge" if args.rater == "human" else "human"
+                raise ValueError(f"no row in {args.sheet} has a {args.rater} label, so there is nothing to summarize. "
+                                 + ("Fill in human_label on the blind sheet and run `merge`, or" if args.rater == "human" else "Or")
+                                 + f" pass --rater {other}")
             for name in sorted({row.get("model", "") for row in rows}):
                 print(format_summary(summarize(rows, args.rater, model=name)) + "\n")
         else:
