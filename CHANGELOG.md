@@ -2,6 +2,11 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## 0.7.3 (2026-12-13)
+- Requires Python 3.11 or newer, for the same reason as ctxsqueeze 0.12.2: on Python 3.10 the Inspect release that pip installs fails at import. Seen on GitHub's test runner for ctxsqueeze; this package has the same dependency and was not tested on 3.10 separately.
+- README: a picture of the four conditions and a diagram of the flow from passage file to summary.
+- Tests now run on GitHub on every push (Python 3.11 to 3.13).
+
 ## 0.7.2 (2026-12-12)
 - All 7 subcommands and all 15 options in the README were run from a clean install on the three invented placeholder rows with a scripted stand-in: check, run (plain, `--conditions B D`, `--epochs 3`, no `--grader`), export (full and blind, `--seed`), merge, summary (both raters), kappa, power. Column names, messages and the documented refusals (blind sheet given to summary or kappa, a second run in one log folder, a renamed column) matched the README. Five inputs with nothing in them were handled badly and are fixed.
 - Fix: `check` on an empty passage file printed "OK: every row has every field" and exited 0. It is now an error. A line that is not valid JSON is reported with the file name and line number.

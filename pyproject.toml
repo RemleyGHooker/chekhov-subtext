@@ -4,10 +4,10 @@ build-backend = "hatchling.build"
 
 [project]
 name = "chekhov-subtext"
-version = "0.7.2"
+version = "0.7.3"
 description = "Stated vs. revealed desire in Chekhov: do language models read the gap, and do they hold the reading under pushback?"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Remley Hooker" }]
 dependencies = ["inspect-ai>=0.3.100"]
