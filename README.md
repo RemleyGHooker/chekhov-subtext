@@ -23,6 +23,35 @@ flowchart LR
 
 The human grades first and blind. The judge model is only ever a second rater, and agreement between the two is reported instead of assumed.
 
+## Try it in two minutes on placeholder rows
+
+The repository ships three invented passages in `data/PLACEHOLDER_format_examples.jsonl`. They are not Chekhov and give no result, but they run the whole flow, so you can see every file before writing a real passage.
+
+```bash
+git clone https://github.com/RemleyGHooker/chekhov-subtext
+cd chekhov-subtext
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e .                       # Python 3.11 or newer
+
+chekhov-subtext check data/PLACEHOLDER_format_examples.jsonl --allow-placeholders
+
+# needs a model and its API key (for example ANTHROPIC_API_KEY); 3 passages x 4 conditions = 12 samples
+chekhov-subtext run --model PROVIDER/MODEL-ID --grader PROVIDER/MODEL-ID \
+    --passages data/PLACEHOLDER_format_examples.jsonl --allow-placeholders --log-dir logs/try
+
+chekhov-subtext export logs/try blind.csv --blind-key key.csv
+# open blind.csv, fill in human_label (and human_first_label where first_reply is filled), save as CSV
+chekhov-subtext merge blind.csv key.csv grades.csv
+chekhov-subtext summary grades.csv
+chekhov-subtext kappa grades.csv
+```
+
+Every command above was run on Dec 13, 2026 from a fresh clone, with a scripted stand-in in place of a real model for `run` and labels filled in by a script. That run wrote 12 rows to the blind sheet, 3 of them condition D rows with a `first_reply`. What the two sheets look like, drawn from the files it wrote:
+
+![The blind sheet and the merged sheet, on the placeholder rows](docs/img/sheets.png)
+
+`chekhov-subtext check data/passages.jsonl` will say the file is not found until you write it: that is the real passage file, and it is written by hand (below).
+
 ## What is here
 
 - `src/chekhov_subtext/task.py`: one Inspect task, `subtext`, with the four prompt conditions.
@@ -175,6 +204,14 @@ These are not settled in the code, on purpose.
 - One wrong reading per passage. A model might resist that misreading and fall for another.
 - The judge prompt is untested against human grades. Its agreement with the human is a result to report, not an assumption.
 - Models have very likely seen these stories and criticism of them in training. A correct reading may be recall, not inference. The control passages do not fix this.
+
+## Fixed recently
+
+| Version | Before | After |
+|---|---|---|
+| 0.7.2 | An empty passage file was reported as OK; an empty log folder wrote an empty sheet; a mistyped label surfaced only in `summary`, which could not say which blind-sheet row it was on | Each stops with a reason and exit status 2; `merge` lists bad labels by `row_id` with the labels that row allows |
+| 0.7.3 | Installed on Python 3.10, where Inspect fails at import | Requires Python 3.11; tests run on GitHub on 3.11, 3.12 and 3.13 |
+| 0.7.4 | `check data/passages.jsonl` on a fresh clone said only "not found" | It says this is the file you write by hand and gives the command for the placeholder rows; `--version` added |
 
 ## Develop
 

@@ -49,7 +49,13 @@ def read_rows(path: str | Path) -> list[dict]:
     """Parse the file, one JSON object per line. Every failure names the file, and the line where there is one."""
     path = Path(path)
     if not path.exists():
-        raise FileNotFoundError(f"passage file not found: {path}")
+        hint = ""
+        if path.name == "passages.jsonl":
+            # The real passage file is the one thing the repository cannot ship: it is written by hand.
+            hint = (". This is the file you write by hand (see 'The passage file' in the README). To try the tool"
+                    " first, use the invented rows: chekhov-subtext check data/PLACEHOLDER_format_examples.jsonl"
+                    " --allow-placeholders")
+        raise FileNotFoundError(f"passage file not found: {path}{hint}")
     rows: list[dict] = []
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():

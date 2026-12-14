@@ -630,8 +630,24 @@ class NothingToWorkOnTests(unittest.TestCase):
             self._fails(["check", str(d / "garbage.jsonl")], "garbage.jsonl line 2 is not valid JSON")
             self._fails(["check", str(d / "list.jsonl")], "line 1 is not a JSON object")
             self._fails(["check", str(d / "absent.jsonl")], "passage file not found")
+            # 0.7.4: the default file name, which does not exist until she writes it, gets a pointer to the placeholders
+            (d / "data").mkdir()
+            self._fails(["check", str(d / "data" / "passages.jsonl")], "the file you write by hand",
+                        "PLACEHOLDER_format_examples.jsonl --allow-placeholders")
             with self.assertRaises(ValueError):
                 load_passages(d / "empty.jsonl")
+
+    def test_version_flag(self):
+        import contextlib
+        import io
+
+        from chekhov_subtext import __version__, cli
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+            cli.main(["--version"])
+        self.assertEqual(stop.exception.code, 0)
+        self.assertEqual(out.getvalue().strip(), f"chekhov-subtext {__version__}")
 
     def test_export_summary_and_merge(self):
         import contextlib

@@ -2,6 +2,11 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## 0.7.4 (2026-12-13)
+- The labeling guide's steps were followed from a fresh `git clone` in an empty folder, with a scripted stand-in model and the invented placeholder rows. Every step matched except the first: `check data/passages.jsonl` failed with only "not found", which on a fresh clone is expected (the file is written by hand) but did not say so. It now says it is the hand-written file and gives the command for the placeholder rows.
+- `chekhov-subtext --version`.
+- README: a "Try it in two minutes on placeholder rows" section, every command of which was run; a picture of the blind sheet and the merged sheet, drawn from files the tool wrote in that run (saved in `docs/img/sheets/`, no Chekhov text); a "Fixed recently" table.
+
 ## 0.7.3 (2026-12-13)
 - Requires Python 3.11 or newer, for the same reason as ctxsqueeze 0.12.2: on Python 3.10 the Inspect release that pip installs fails at import. Seen on GitHub's test runner for ctxsqueeze; this package has the same dependency and was not tested on 3.10 separately.
 - README: a picture of the four conditions and a diagram of the flow from passage file to summary.

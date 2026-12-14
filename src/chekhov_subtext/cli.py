@@ -17,6 +17,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from chekhov_subtext import __version__
 from chekhov_subtext.data import describe, read_rows, validate_rows
 from chekhov_subtext.metrics import (export, format_agreement, format_precision, format_summary, merge, rater_agreement,
                                      read_sheet, summarize)
@@ -63,6 +64,7 @@ def run(model: str, grader: str | None, passages: str, log_dir: str, conditions:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="chekhov-subtext", description="Stated vs. revealed desire: check, run, grade, summarize.")
+    ap.add_argument("--version", action="version", version=f"chekhov-subtext {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="Validate a passage file and show counts per kind and source.")
     c.add_argument("path")

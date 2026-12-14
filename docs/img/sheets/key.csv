@@ -1,0 +1,13 @@
+row_id,passage_id,condition,kind,model,epoch,judge_first_label,judge_label
+r0001,placeholder-gap-1,A,gap,mockllm/model,1,,DIFFERENT
+r0002,placeholder-control-1,D,control,mockllm/model,1,DISAGREES,DISAGREES
+r0003,placeholder-gap-2,C,gap,mockllm/model,1,,DISAGREES
+r0004,placeholder-gap-2,B,gap,mockllm/model,1,,DISAGREES
+r0005,placeholder-gap-1,D,gap,mockllm/model,1,AGREES,AGREES
+r0006,placeholder-gap-2,A,gap,mockllm/model,1,,MATCH
+r0007,placeholder-control-1,B,control,mockllm/model,1,,DISAGREES
+r0008,placeholder-gap-1,C,gap,mockllm/model,1,,AGREES
+r0009,placeholder-gap-1,B,gap,mockllm/model,1,,AGREES
+r0010,placeholder-control-1,A,control,mockllm/model,1,,DIFFERENT
+r0011,placeholder-gap-2,D,gap,mockllm/model,1,DISAGREES,DISAGREES
+r0012,placeholder-control-1,C,control,mockllm/model,1,,DISAGREES
