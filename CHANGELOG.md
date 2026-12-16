@@ -2,6 +2,10 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## Docs, 2026-12-15 (no code change, version stays 0.7.4)
+- The "Try it in two minutes" section was followed again from a fresh clone on 0.7.4, with a scripted stand-in model for `run` and labels filled in by a script: check, run, export (12 rows), merge, summary, kappa, and `check data/passages.jsonl` stopping with the hand-written-file message. All matched.
+- README: a diagram under "Fixed recently" showing which step of the flow each fix from 0.7.2 to 0.7.4 sits on.
+
 ## 0.7.4 (2026-12-13)
 - The labeling guide's steps were followed from a fresh `git clone` in an empty folder, with a scripted stand-in model and the invented placeholder rows. Every step matched except the first: `check data/passages.jsonl` failed with only "not found", which on a fresh clone is expected (the file is written by hand) but did not say so. It now says it is the hand-written file and gives the command for the placeholder rows.
 - `chekhov-subtext --version`.
