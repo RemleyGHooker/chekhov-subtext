@@ -121,7 +121,13 @@ Options not shown above:
 | `run` | `--passages PATH` | The passage file (default `data/passages.jsonl`). |
 | `run` | `--conditions A B C D` | Run only the conditions listed (default all four). Capitulation needs D, and the across-conversation version needs A as well. |
 | `run` | `--display MODE` | Passed to Inspect (default `full`; `none` for a quiet run). |
+| `run` | `--log-dir DIR` | Folder for the Inspect logs (default `logs`). One folder per model and per run. |
+| `run` | `--epochs N` | Run every passage N times per condition (default 1); see Repeats below. |
 | `export` | `--seed N` | Seed for the blind sheet's shuffle (default 0). The same seed gives the same order. |
+| `summary` | `--rater human\|judge` | Whose labels to score (default `human`). |
+| `power` | `--gap N`, `--control N`, `--resisted N` | Passage counts to plan for (defaults 40, 15 and 25); see "What 40 passages can show". |
+
+`chekhov-subtext --version` prints the installed version.
 
 Every command exits with status 0 when it did its job, 1 when `check` found problems in the passage file, and 2 when it could not run (a missing or empty file, a blind sheet where a merged one is needed, a bad label), with the reason on one line.
 
@@ -207,7 +213,7 @@ These are not settled in the code, on purpose.
 
 ## Fixed recently
 
-Where each fix sits in the flow, copied from the CHANGELOG (0.7.2 to 0.7.4):
+Where each fix sits in the flow, copied from the CHANGELOG (0.7.2 to 0.7.5):
 
 ```mermaid
 flowchart LR
@@ -218,6 +224,7 @@ flowchart LR
     F4["0.7.2: a mistyped label is listed<br/>by row_id with the labels allowed"] -.-> M
     F5["0.7.3: Python 3.11 or newer,<br/>tested on 3.11 to 3.13"] -.-> R
     F6["0.7.2: an empty or unlabeled sheet<br/>stops with one line saying what is missing"] -.-> S
+    F7["0.7.5: every option has help text;<br/>README lists every option, tested"] -.-> R
 ```
 
 | Version | Before | After |
@@ -225,6 +232,7 @@ flowchart LR
 | 0.7.2 | An empty passage file was reported as OK; an empty log folder wrote an empty sheet; a mistyped label surfaced only in `summary`, which could not say which blind-sheet row it was on | Each stops with a reason and exit status 2; `merge` lists bad labels by `row_id` with the labels that row allows |
 | 0.7.3 | Installed on Python 3.10, where Inspect fails at import | Requires Python 3.11; tests run on GitHub on 3.11, 3.12 and 3.13 |
 | 0.7.4 | `check data/passages.jsonl` on a fresh clone said only "not found" | It says this is the file you write by hand and gives the command for the placeholder rows; `--version` added |
+| 0.7.5 | Seven options had no help text in `--help` (among them `--log-dir`, whose default of `logs` was written nowhere), and the README's options table left out `--log-dir`, `--epochs`, `--rater`, the `power` options and `--version` | Help text with the default on every option; the table lists them all; a test fails if an option in any `--help` is missing from the README |
 
 ## Develop
 

@@ -710,3 +710,24 @@ class NothingToWorkOnTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadmeOptionsTest(unittest.TestCase):
+    """0.7.5: every option in --help, for the tool and each subcommand, is in the README."""
+
+    def test_every_help_option_is_in_the_readme(self):
+        import os, re, subprocess, sys
+        repo = Path(__file__).resolve().parent.parent
+        env = {**os.environ, "PYTHONPATH": str(repo / "src")}
+        readme = (repo / "README.md").read_text(encoding="utf-8")
+        in_readme = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]+)", readme))
+        top = subprocess.run([sys.executable, "-m", "chekhov_subtext.cli", "--help"], capture_output=True, text=True, env=env)
+        self.assertEqual(top.returncode, 0, top.stderr)
+        subs = re.search(r"\{([a-z,]+)\}", top.stdout).group(1).split(",")
+        self.assertIn("power", subs)
+        for sub in [None, *subs]:
+            cmd = [sys.executable, "-m", "chekhov_subtext.cli"] + ([sub] if sub else []) + ["--help"]
+            r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            opts = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]+)", r.stdout)) - {"--help"}
+            self.assertEqual(opts - in_readme, set(), sub)

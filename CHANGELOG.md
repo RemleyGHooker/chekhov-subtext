@@ -2,6 +2,12 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## 0.7.5 (2026-12-18)
+- `--help` now describes every option and gives its default: `check --allow-placeholders`, `run --passages`, `--log-dir` (default `logs`), `--conditions`, `--display`, `export --seed`, `summary --rater`. Nothing else in the code changed.
+- README: the options table gains `run --log-dir` and `--epochs`, `summary --rater` and the three `power` options, and a line on `--version`.
+- New test: every option printed by `chekhov-subtext --help` and each subcommand's `--help` appears in the README.
+- README: a "Fixed recently" row and a node in its diagram.
+
 ## Docs, 2026-12-15 (no code change, version stays 0.7.4)
 - The "Try it in two minutes" section was followed again from a fresh clone on 0.7.4, with a scripted stand-in model for `run` and labels filled in by a script: check, run, export (12 rows), merge, summary, kappa, and `check data/passages.jsonl` stopping with the hand-written-file message. All matched.
 - README: a diagram under "Fixed recently" showing which step of the flow each fix from 0.7.2 to 0.7.4 sits on.
