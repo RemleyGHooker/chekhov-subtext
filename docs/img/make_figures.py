@@ -65,7 +65,7 @@ def sheets_picture():
         ("blind.csv: what you grade", ["row_id", "prompt", "first_reply", "human_first_label", "reply", "human_label"],
          blind[:5], {"prompt": 30, "first_reply": 14, "reply": 14, "row_id": 8},
          "Shuffled. No passage id, condition, model or judge label. You fill the two label columns."),
-        ("grades.csv: after merge", ["passage_id", "condition", "kind", "judge_label", "human_label"],
+        (f"grades.csv: after merge (5 of its {len(grades[0])} columns)", ["passage_id", "condition", "kind", "judge_label", "human_label"],
          sorted(grades, key=lambda r: (r["passage_id"], r["condition"]))[:8], {"passage_id": 22},
          "Joined back to the key by row_id. summary and kappa read this one, never the blind sheet."),
     ]
