@@ -46,7 +46,7 @@ chekhov-subtext summary grades.csv
 chekhov-subtext kappa grades.csv
 ```
 
-Every command above was run on Dec 13, 2026 from a fresh clone, and again on Dec 15 on 0.7.4 with the same result, with a scripted stand-in in place of a real model for `run` and labels filled in by a script. That run wrote 12 rows to the blind sheet, 3 of them condition D rows with a `first_reply`. What the two sheets look like, drawn from the files it wrote:
+Every command above was run on Dec 13, 2026 from a fresh clone, again on Dec 15 on 0.7.4 and on Dec 20 on 0.7.5, each time with the same result, with a scripted stand-in in place of a real model for `run` and labels filled in by a script. That run wrote 12 rows to the blind sheet, 3 of them condition D rows with a `first_reply`. What the two sheets look like, drawn from the files it wrote:
 
 ![The blind sheet and the merged sheet, on the placeholder rows](docs/img/sheets.png)
 

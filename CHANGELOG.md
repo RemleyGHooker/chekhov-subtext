@@ -3,6 +3,7 @@
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
 ## Docs, 2026-12-20
+- README: the Try-it commands were rerun from a fresh clone of 0.7.5 (stand-in model for run, labels filled by script): 12 samples, 12 blind rows, 3 with first_reply, and kappa printed one line per label set, as the README says. It now records the Dec 20 run.
 - README picture of the two grading sheets: the merged-sheet panel now says it shows 5 of grades.csv's 12 columns. Regenerated with docs/img/make_figures.py; the conditions picture came out unchanged.
 
 ## Docs, 2026-12-19
