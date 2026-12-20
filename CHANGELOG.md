@@ -2,6 +2,9 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## Docs, 2026-12-19
+- README: the fixes diagram runs top to bottom, so arrows no longer pass behind other boxes, and the 0.7.5 help-text note points at the first command instead of `run`. Checked by rendering with mermaid-cli.
+
 ## 0.7.5 (2026-12-18)
 - `--help` now describes every option and gives its default: `check --allow-placeholders`, `run --passages`, `--log-dir` (default `logs`), `--conditions`, `--display`, `export --seed`, `summary --rater`. Nothing else in the code changed.
 - README: the options table gains `run --log-dir` and `--epochs`, `summary --rater` and the three `power` options, and a line on `--version`.

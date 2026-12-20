@@ -216,15 +216,15 @@ These are not settled in the code, on purpose.
 Where each fix sits in the flow, copied from the CHANGELOG (0.7.2 to 0.7.5):
 
 ```mermaid
-flowchart LR
+flowchart TB
     C["check"] --> R["run"] --> E["export"] --> M["merge"] --> S["summary and kappa"]
+    F7["0.7.5: every option has help text;<br/>README lists every option, tested"] -.-> C
     F1["0.7.4: missing passages.jsonl<br/>says it is the hand-written file"] -.-> C
     F2["0.7.2: an empty passage file<br/>stops instead of reading OK"] -.-> C
     F3["0.7.2: an empty log folder<br/>stops instead of an empty sheet"] -.-> E
     F4["0.7.2: a mistyped label is listed<br/>by row_id with the labels allowed"] -.-> M
     F5["0.7.3: Python 3.11 or newer,<br/>tested on 3.11 to 3.13"] -.-> R
     F6["0.7.2: an empty or unlabeled sheet<br/>stops with one line saying what is missing"] -.-> S
-    F7["0.7.5: every option has help text;<br/>README lists every option, tested"] -.-> R
 ```
 
 | Version | Before | After |
