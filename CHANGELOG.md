@@ -2,6 +2,9 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## Docs, 2026-12-20
+- README picture of the two grading sheets: the merged-sheet panel now says it shows 5 of grades.csv's 12 columns. Regenerated with docs/img/make_figures.py; the conditions picture came out unchanged.
+
 ## Docs, 2026-12-19
 - README: the fixes diagram runs top to bottom, so only one arrow still grazes a box (the 0.7.2 empty-file note passes the edge of the 0.7.3 box), and the 0.7.5 help-text note points at the first command instead of `run`. Checked by rendering with mermaid-cli.
 
