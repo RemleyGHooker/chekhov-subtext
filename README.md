@@ -150,7 +150,7 @@ They are kept apart on purpose. A single kappa over all rows is inflated, becaus
 
 Under 30 pairs the output says the number is too small to rely on. When only one label was used, kappa is undefined and the output says that too.
 
-`merge` accepts a sheet that has been through a spreadsheet: a byte-order mark, reordered columns, an added notes column and trailing blank rows are all fine. Labels can be typed in any letter case. A renamed `human_label` column, a duplicated row, a sheet with no rows, or a label the row cannot take (for example `AGREES` on a condition A row, or a typo) is refused with a reason. Label problems are listed by `row_id`, so each can be found in the blind sheet, with the labels that row allows.
+`merge` accepts a sheet that has been through a spreadsheet: a byte-order mark, reordered columns, an added notes column and trailing blank rows are all fine. Labels can be typed in any letter case. A renamed `human_label` column, a duplicated row, a sheet with no rows, or a label the row cannot take (for example `AGREES` on a condition A row, or a typo) is refused with a reason. Label problems are listed by `row_id`, so each can be found in the blind sheet, with the labels that row allows. A sheet whose `row_id`s do not match the key (a row deleted, or one added by hand) is refused too, with the count of each. Tests: `test_merge_survives_a_spreadsheet_round_trip`, `test_merge_refuses_a_sheet_that_does_not_match_its_key` and the label-typo case in `NothingToWorkOnTests`.
 
 ## Repeats: how much does the same prompt vary?
 

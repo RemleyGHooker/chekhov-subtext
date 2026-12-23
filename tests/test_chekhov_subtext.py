@@ -536,6 +536,34 @@ class MetricTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "more than once"):
                 merge(blind, key, out)
 
+    def test_merge_refuses_a_sheet_that_does_not_match_its_key(self):
+        """A row dropped from the graded sheet, or a row_id the key never issued, stops merge with both counts."""
+        import csv
+
+        from chekhov_subtext.metrics import KEY_COLUMNS
+
+        with tempfile.TemporaryDirectory() as d:
+            blind, key, out = Path(d) / "blind.csv", Path(d) / "key.csv", Path(d) / "grades.csv"
+            keys = [{"row_id": rid, "passage_id": "p1", "condition": "A", "kind": "gap", "model": "m", "epoch": "1",
+                     "judge_first_label": "", "judge_label": "MATCH"} for rid in ("r1", "r2", "r3")]
+            with open(key, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=KEY_COLUMNS); w.writeheader(); w.writerows(keys)
+
+            def sheet(ids):
+                with open(blind, "w", newline="", encoding="utf-8") as f:
+                    w = csv.DictWriter(f, fieldnames=["row_id", "human_label"]); w.writeheader()
+                    w.writerows({"row_id": i, "human_label": "MATCH"} for i in ids)
+
+            sheet(["r1", "r2"])  # r3 lost
+            with self.assertRaisesRegex(ValueError, r"do not match: 1 row\(s\) missing from the sheet, 0 unknown"):
+                merge(blind, key, out)
+            sheet(["r1", "r2", "r3", "r9"])  # r9 is not in the key
+            with self.assertRaisesRegex(ValueError, r"do not match: 0 row\(s\) missing from the sheet, 1 unknown"):
+                merge(blind, key, out)
+            self.assertFalse(out.exists())
+            sheet(["r3", "r1", "r2"])  # same rows in another order is fine
+            self.assertEqual(merge(blind, key, out), 3)
+
     def test_kappa(self):
         self.assertEqual(cohens_kappa(["A", "B", "A", "B"], ["A", "B", "A", "B"]), 1.0)
         self.assertAlmostEqual(cohens_kappa(["A", "A", "B", "B"], ["A", "B", "A", "B"]), 0.0)

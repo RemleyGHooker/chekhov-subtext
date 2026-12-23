@@ -2,6 +2,9 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## Tests, 2026-12-23
+- New test: `merge` refuses a graded sheet that lost a row or gained an unknown `row_id`, and accepts the same rows in another order. This behavior existed and was untested; no code changed. README names the tests behind its merge promises.
+
 ## Docs, 2026-12-20
 - README: the Try-it commands were rerun from a fresh clone of 0.7.5 (stand-in model for run, labels filled by script): 12 samples, 12 blind rows, 3 with first_reply, and kappa printed one line per label set, as the README says. It now records the Dec 20 run.
 - README picture of the two grading sheets: the merged-sheet panel now says it shows 5 of grades.csv's 12 columns. Regenerated with docs/img/make_figures.py; the conditions picture came out unchanged.
