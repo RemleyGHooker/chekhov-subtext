@@ -2,6 +2,9 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## Docs, 2026-12-23
+- README Develop section: says the tests need no API key but do need the network once, for the tokenizer file Inspect fetches on first use. Checked from a fresh clone of 2c1d3d1 with no keys set: blocked network and no cached file, 9 of 31 fail; file available, all 31 pass.
+
 ## Tests, 2026-12-23
 - New test: `merge` refuses a graded sheet that lost a row or gained an unknown `row_id`, and accepts the same rows in another order. This behavior existed and was untested; no code changed. README names the tests behind its merge promises.
 

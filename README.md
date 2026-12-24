@@ -241,4 +241,6 @@ pip install -e .
 python -m unittest discover -s tests -v
 ```
 
+The tests need no API key: every model call goes to a scripted stand-in. They do need the network once, because Inspect's token counting fetches a tokenizer file the first time it runs (checked Dec 23: with the network blocked and no cached file, 9 of 31 tests fail; with the file available, all 31 pass with no key set).
+
 MIT license.
