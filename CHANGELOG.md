@@ -2,6 +2,9 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## Docs, 2026-12-24
+- README Try-it section: says only `run` calls a model, and the other commands work with no key and no network. Checked from a fresh clone of 60cc121 with the network blocked: check, export, merge, summary and kappa exited 0 on the placeholder rows (logs from a stand-in run, labels filled by script); `run` with a real model string exited 1.
+
 ## Docs, 2026-12-23
 - README Develop section: says the tests need no API key but do need the network once, for the tokenizer file Inspect fetches on first use. Checked from a fresh clone of 2c1d3d1 with no keys set: blocked network and no cached file, 9 of 31 fail; file available, all 31 pass.
 
