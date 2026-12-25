@@ -1,0 +1,13 @@
+name: evallint
+on: [push, pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # pinned to evallint 0.8.8 so a new rule cannot fail this repo's CI unannounced
+      - run: pip install git+https://github.com/RemleyGHooker/evallint@eb3a5cf
+      - run: evallint . --format github --strict

@@ -243,6 +243,8 @@ pip install -e .
 python -m unittest discover -s tests -v
 ```
 
+CI also runs [evallint](https://github.com/RemleyGHooker/evallint) 0.8.8 on this repository's writeups with `--strict` (workflow `evallint.yml`), so a rate printed without its count, or a cited file that does not exist, fails the build. It reported nothing when added on Dec 25.
+
 The tests need no API key: every model call goes to a scripted stand-in. They do need the network once, because Inspect's token counting fetches a tokenizer file the first time it runs (checked Dec 23: with the network blocked and no cached file, 9 of 31 tests fail; with the file available, all 31 pass with no key set).
 
 MIT license.

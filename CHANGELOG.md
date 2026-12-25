@@ -2,6 +2,9 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## CI, 2026-12-25
+- New workflow `evallint.yml`: runs evallint 0.8.8 (pinned to commit eb3a5cf) with `--strict` on every push and pull request. Run the same way here first: 0 errors, 0 warnings, 0 notes. README Develop section says so.
+
 ## Docs, 2026-12-24
 - README Try-it section: says only `run` calls a model, and the other commands work with no key and no network. Checked from a fresh clone of 60cc121 with the network blocked: check, export, merge, summary and kappa exited 0 on the placeholder rows (logs from a stand-in run, labels filled by script); `run` with a real model string exited 1.
 
