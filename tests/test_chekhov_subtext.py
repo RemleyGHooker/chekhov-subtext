@@ -759,3 +759,21 @@ class ReadmeOptionsTest(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             opts = set(re.findall(r"(?<![\w-])(--[a-z][a-z-]+)", r.stdout)) - {"--help"}
             self.assertEqual(opts - in_readme, set(), sub)
+
+
+class ReadmeCountsTest(unittest.TestCase):
+    """Docs, Dec 26: the counts the README states for the Try-it flow match the code."""
+
+    def test_readme_counts_match_the_code(self):
+        from chekhov_subtext.cli import CONDITIONS
+        from chekhov_subtext.metrics import BLIND_COLUMNS
+
+        repo = Path(__file__).resolve().parent.parent
+        readme = (repo / "README.md").read_text(encoding="utf-8")
+        passages = load_passages(str(repo / "data" / "PLACEHOLDER_format_examples.jsonl"), allow_placeholders=True)
+        n, c = len(passages), len(CONDITIONS)
+        self.assertIn(f"{n} passages x {c} conditions = {n * c} samples", readme)
+        self.assertIn(f"That run wrote {n * c} rows to the blind sheet, {n} of them condition D rows", readme)
+        words = {6: "six"}
+        cols = ", ".join(f"`{name}`" for name in BLIND_COLUMNS[:-1]) + f" and `{BLIND_COLUMNS[-1]}`"
+        self.assertIn(f"a shuffled sheet with {words[len(BLIND_COLUMNS)]} columns: {cols}", readme)

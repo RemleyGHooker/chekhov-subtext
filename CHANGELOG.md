@@ -2,6 +2,9 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## Tests, 2026-12-26
+- New test: the counts the README states for the Try-it flow match the code: 3 passages x 4 conditions = 12 samples, 12 blind rows with 3 condition D rows, and the six blind columns in order. All matched; a stand-in run from a fresh clone wrote 12 rows, 3 with `first_reply`, in those columns. Checked that changing any of the three in the README makes the test fail. No code changed.
+
 ## CI, 2026-12-25
 - New workflow `evallint.yml`: runs evallint 0.8.8 (pinned to commit eb3a5cf) with `--strict` on every push and pull request. Run the same way here first: 0 errors, 0 warnings, 0 notes. README Develop section says so.
 
