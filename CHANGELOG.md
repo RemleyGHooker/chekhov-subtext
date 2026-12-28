@@ -2,6 +2,9 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## Docs, 2026-12-28
+- README fixes diagram: the 0.7.5 box (help text on every option, README lists them all) pointed only at `check`, though the change covers every command. Its arrows now go to all five steps. Both README diagrams were rendered and checked against the code: commands, the Python 3.11 floor and 3.11 to 3.13 test matrix, Wilson 95% intervals in summary, and kappa kept per label set all match.
+
 ## Tests, 2026-12-26
 - New test: the counts the README states for the Try-it flow match the code: 3 passages x 4 conditions = 12 samples, 12 blind rows with 3 condition D rows, and the six blind columns in order. All matched; a stand-in run from a fresh clone wrote 12 rows, 3 with `first_reply`, in those columns. Checked that changing any of the three in the README makes the test fail. No code changed.
 

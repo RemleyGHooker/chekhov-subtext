@@ -220,7 +220,7 @@ Where each fix sits in the flow, copied from the CHANGELOG (0.7.2 to 0.7.5):
 ```mermaid
 flowchart TB
     C["check"] --> R["run"] --> E["export"] --> M["merge"] --> S["summary and kappa"]
-    F7["0.7.5: every option has help text;<br/>README lists every option, tested"] -.-> C
+    F7["0.7.5: every option of every command<br/>has help text; README lists them all, tested"] -.-> C & R & E & M & S
     F1["0.7.4: missing passages.jsonl<br/>says it is the hand-written file"] -.-> C
     F2["0.7.2: an empty passage file<br/>stops instead of reading OK"] -.-> C
     F3["0.7.2: an empty log folder<br/>stops instead of an empty sheet"] -.-> E
