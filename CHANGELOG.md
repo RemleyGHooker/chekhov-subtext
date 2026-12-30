@@ -2,6 +2,9 @@
 
 Nothing in any version has been run on a real model. Every test uses a scripted stand-in.
 
+## Tests, 2026-12-29
+- New test: the README's sentence about the evallint CI job matches `.github/workflows/evallint.yml`: the workflow is named, evallint is installed from a pinned commit, and the job runs `evallint .` with `--strict`. Checked by removing `--strict` from the workflow and, separately, unpinning the install; each made it fail.
+
 ## Docs, 2026-12-28
 - README fixes diagram: the 0.7.5 box (help text on every option, README lists them all) pointed only at `check`, though the change covers every command. Its arrows now go to all five steps. Both README diagrams were rendered and checked against the code: commands, the Python 3.11 floor and 3.11 to 3.13 test matrix, Wilson 95% intervals in summary, and kappa kept per label set all match.
 
